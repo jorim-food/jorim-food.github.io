@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>JORIM — Télécharger le code QR</title>
+<link rel="icon" href="logo.webp">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;font-family:Fredoka,system-ui,sans-serif;color:#0b1f5c;display:flex;flex-direction:column;align-items:center;padding:1.2rem 1rem 2rem;
+    background:linear-gradient(180deg,#1a6dff 0%,#0a5cff 45%,#0646c9 100%)}
+  .logo{height:3.4rem;filter:drop-shadow(0 .4rem .8rem rgba(0,0,0,.3))}
+  .carte{margin-top:1rem;width:100%;max-width:24rem;background:#fff;border-radius:1.5rem;padding:1.3rem;text-align:center;box-shadow:0 1rem 2rem -1rem rgba(0,0,0,.45)}
+  h1{font-size:1.5rem}
+  .sous{font:500 .85rem Inter,sans-serif;color:#5b6b95;margin-top:.2rem}
+  .qr{margin:1rem auto .6rem;width:15rem;height:15rem;border-radius:1rem;border:2px solid #eef4ff;padding:.5rem;background:#fff;display:grid;place-items:center}
+  .qr img{width:100%;height:100%;image-rendering:pixelated}
+  .lien{font:500 .72rem Inter,sans-serif;color:#5b6b95;word-break:break-all}
+  .btns{display:grid;gap:.6rem;margin-top:1.1rem}
+  button,a.btn{display:flex;align-items:center;justify-content:center;gap:.5rem;height:3.1rem;border:0;border-radius:1rem;font:600 1.02rem Fredoka,sans-serif;cursor:pointer;text-decoration:none}
+  .png{background:#0a5cff;color:#fff;box-shadow:0 .28rem 0 #0646c9}
+  .svg{background:#ffd23f;color:#0b1f5c;box-shadow:0 .28rem 0 #e5b416}
+  .imp{background:#eef4ff;color:#0b1f5c;box-shadow:0 .28rem 0 #c9d6ef}
+  button:active,a.btn:active{transform:translateY(.2rem);box-shadow:none}
+  .aide{font:500 .75rem Inter,sans-serif;color:#5b6b95;margin-top:.9rem;line-height:1.45}
+  @media print{body{background:#fff}.logo,.btns,.aide,.lien{display:none}.carte{box-shadow:none}}
+</style>
+</head>
+<body>
+  <img class="logo" src="logo.webp" alt="JORIM">
+  <div class="carte">
+    <h1 id="titre">Code QR du lot</h1>
+    <div class="sous" id="sous">Chargement…</div>
+    <div class="qr"><img id="qr" alt="Code QR"></div>
+    <div class="lien" id="lien"></div>
+    <div class="btns">
+      <button class="png" id="bPng">⬇️ Télécharger en PNG (image)</button>
+      <button class="svg" id="bSvg">⬇️ Télécharger en SVG (imprimeur)</button>
+      <button class="imp" onclick="print()">🖨️ Imprimer</button>
+    </div>
+    <p class="aide">PNG : pour Canva, Word, WhatsApp. SVG : qualité parfaite à toutes les tailles, idéal pour un imprimeur.<br>Taille minimale conseillée à l’impression : 2 × 2 cm.</p>
+  </div>
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxxBPYj4q42i33swXCFIw3VsywnqDArgPJWWCWSixsISEeivzRxEJPX45Rz-NQS_utptg/exec';
+  var id = new URLSearchParams(location.search).get('id') || '';
+  var cible = location.origin + '/?id=' + encodeURIComponent(id);
+  function qr(fmt, taille) {
+    return 'https://api.qrserver.com/v1/create-qr-code/?size=' + taille + 'x' + taille + '&margin=20&ecc=M&format=' + fmt + '&data=' + encodeURIComponent(cible);
+  }
+  var nom = 'QR-JORIM';
+  document.getElementById('qr').src = qr('png', 600);
+  document.getElementById('lien').textContent = cible;
+
+  if (!id) { document.getElementById('sous').textContent = 'Aucun lot indiqué.'; }
+  else fetch(API + '?format=json&id=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.lot) { document.getElementById('sous').textContent = 'Lot introuvable.'; return; }
+    var l = d.lot;
+    document.getElementById('titre').textContent = 'Lot ' + l.lot;
+    document.getElementById('sous').textContent = l.produit + ' · ' + l.quantite + ' unités · fabriqué le ' + l.dateFab;
+    nom = 'QR-' + l.lot + '-' + String(l.dateFab).split('/').reverse().join('');
+    document.title = 'QR — Lot ' + l.lot;
+  }).catch(function () { document.getElementById('sous').textContent = ''; });
+
+  function telecharger(fmt, taille, bouton) {
+    var t = bouton.textContent; bouton.textContent = 'Préparation…';
+    fetch(qr(fmt, taille)).then(function (r) { return r.blob(); }).then(function (b) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = nom + '.' + fmt;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      bouton.textContent = '✅ Téléchargé';
+      setTimeout(function () { bouton.textContent = t; }, 2500);
+    }).catch(function () { window.open(qr(fmt, taille), '_blank'); bouton.textContent = t; });
+  }
+  document.getElementById('bPng').onclick = function () { telecharger('png', 1000, this); };
+  document.getElementById('bSvg').onclick = function () { telecharger('svg', 1000, this); };
+})();
+</script>
+</body>
+</html>
