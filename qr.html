@@ -78,7 +78,6 @@
 <main>
   <div class="entete">
     <div><small id="produit">Traçabilité JORIM</small><h1>Lot <em id="lot">…</em></h1></div>
-    <div class="puces" id="puces"></div>
   </div>
 
   <div class="grille">
@@ -129,10 +128,6 @@
     $('lot').textContent = l.lot;
     $('produit').textContent = l.produit;
     document.title = 'JORIM — QR du lot ' + l.lot;
-    $('puces').innerHTML =
-      '<span class="puce"><b>Unités</b>' + l.quantite + '</span>' +
-      '<span class="puce"><b>Fabriqué le</b>' + l.dateFab + '</span>' +
-      '<span class="puce"><b>À consommer avant</b>' + l.ddm + '</span>';
     nom = 'QR-' + l.lot + '-' + String(l.dateFab).split('/').reverse().join('');
   }).catch(function () {});
 
