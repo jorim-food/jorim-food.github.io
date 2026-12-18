@@ -84,7 +84,6 @@
   <div class="grille">
     <section class="panneau apercu">
       <div class="cadre"><i></i><i></i><i></i><i></i><img id="qr" alt="Code QR du lot"></div>
-      <div class="url"><code id="url"></code><button id="copier" type="button">Copier</button></div>
     </section>
 
     <section class="panneau options">
@@ -105,10 +104,6 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
           Imprimer</button>
       </div>
-      <div class="conseil">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-        <span>Imprimez le code en <b>2 × 2 cm minimum</b>, en noir sur fond clair, et testez le scan d’une étiquette avant d’imprimer tout le lot.</span>
-      </div>
     </section>
   </div>
 </main>
@@ -125,14 +120,7 @@
   }
   function $(i) { return document.getElementById(i); }
   $('qr').src = qr('png', 600);
-  $('url').textContent = cible.replace(/^https?:\/\//, '');
 
-  $('copier').onclick = function () {
-    var b = this;
-    (navigator.clipboard ? navigator.clipboard.writeText(cible) : Promise.reject()).then(function () {
-      b.textContent = 'Copié ✓'; setTimeout(function () { b.textContent = 'Copier'; }, 2000);
-    }).catch(function () { prompt('Lien du lot :', cible); });
-  };
 
   if (!id) { $('lot').textContent = 'introuvable'; }
   else fetch(API + '?format=json&id=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (d) {
