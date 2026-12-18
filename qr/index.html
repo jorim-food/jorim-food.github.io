@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>JORIM — Code QR du lot</title>
+<link rel="icon" href="../logo.webp">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--nuit:#061334;--marine:#0b2466;--bleu:#0a5cff;--texte:#0d1b3a;--doux:#64708b;--ligne:#e3e8f2;--fond:#f4f6fb;--vert:#1fa855}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;color:var(--texte);background:var(--fond);min-height:100vh;-webkit-font-smoothing:antialiased}
+
+  header{background:linear-gradient(120deg,var(--marine),var(--nuit));color:#fff}
+  .barre{max-width:58rem;margin:0 auto;padding:.8rem 1.25rem;display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .barre img{height:2.4rem;display:block}
+  .barre span{font-size:.78rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#a9c4f5}
+
+  main{max-width:58rem;margin:0 auto;padding:1.5rem 1.25rem 2.5rem}
+  .entete{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.8rem;margin-bottom:1.25rem}
+  .entete small{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--doux)}
+  .entete h1{font-size:1.9rem;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin-top:.2rem}
+  .entete h1 em{font-style:normal;color:var(--bleu)}
+  .puces{display:flex;flex-wrap:wrap;gap:.4rem}
+  .puce{font-size:.8rem;font-weight:600;background:#fff;border:1px solid var(--ligne);border-radius:.5rem;padding:.35rem .65rem;color:var(--texte)}
+  .puce b{color:var(--doux);font-weight:500;margin-right:.25rem}
+
+  .grille{display:grid;grid-template-columns:1fr;gap:1rem}
+  @media (min-width:760px){.grille{grid-template-columns:1.05fr 1fr}}
+  @media (max-width:520px){.entete h1{font-size:1.6rem}.panneau{padding:1rem}main{padding-top:1.1rem}}
+  .panneau{background:#fff;border:1px solid var(--ligne);border-radius:1rem;padding:1.25rem}
+
+  /* Aperçu QR */
+  .apercu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
+  .cadre{position:relative;width:100%;max-width:min(17rem,62vw);aspect-ratio:1;padding:1rem}
+  .cadre i{position:absolute;width:1.4rem;height:1.4rem;border:3px solid var(--bleu)}
+  .cadre i:nth-child(1){top:0;left:0;border-right:0;border-bottom:0;border-top-left-radius:.6rem}
+  .cadre i:nth-child(2){top:0;right:0;border-left:0;border-bottom:0;border-top-right-radius:.6rem}
+  .cadre i:nth-child(3){bottom:0;left:0;border-right:0;border-top:0;border-bottom-left-radius:.6rem}
+  .cadre i:nth-child(4){bottom:0;right:0;border-left:0;border-top:0;border-bottom-right-radius:.6rem}
+  .cadre img{width:100%;height:100%;display:block;image-rendering:pixelated}
+  .url{display:flex;align-items:center;gap:.5rem;width:100%;background:var(--fond);border-radius:.6rem;padding:.55rem .7rem;font-size:.78rem;color:var(--doux)}
+  .url code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:inherit}
+  .url button{border:0;background:none;color:var(--bleu);font:600 .78rem Inter,sans-serif;cursor:pointer}
+
+  /* Formats */
+  .titre{font-size:.95rem;font-weight:700;margin-bottom:.8rem}
+  .formats{display:grid;gap:.55rem}
+  .format{display:flex;align-items:center;gap:.8rem;border:1.5px solid var(--ligne);border-radius:.8rem;padding:.75rem .9rem;cursor:pointer;transition:border-color .15s,background .15s}
+  .format input{position:absolute;opacity:0;pointer-events:none}
+  .format .rond{flex:none;width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid #c3cde0;display:grid;place-items:center}
+  .format .rond::after{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--bleu);transform:scale(0);transition:transform .15s}
+  .format div{flex:1}
+  .format b{display:block;font-size:.92rem}
+  .format span{font-size:.78rem;color:var(--doux)}
+  .format em{margin-left:.35rem;vertical-align:.1rem;font-style:normal;font-size:.68rem;font-weight:700;color:var(--bleu);background:#e8f0ff;border-radius:.35rem;padding:.2rem .45rem}
+  .format:has(input:checked){border-color:var(--bleu);background:#f5f8ff}
+  .format:has(input:checked) .rond{border-color:var(--bleu)}
+  .format:has(input:checked) .rond::after{transform:scale(1)}
+
+  .actions{display:grid;grid-template-columns:1fr auto;gap:.6rem;margin-top:1.1rem}
+  .btn{display:flex;align-items:center;justify-content:center;gap:.5rem;height:3rem;border-radius:.75rem;font:600 .95rem Inter,sans-serif;cursor:pointer;border:0;padding:0 1.2rem}
+  .btn svg{width:1.15rem;height:1.15rem}
+  .principal{background:var(--bleu);color:#fff;box-shadow:0 .5rem 1.2rem -.5rem rgba(10,92,255,.7)}
+  .principal:hover{background:#0050e6}
+  .second{background:#fff;color:var(--texte);border:1.5px solid var(--ligne)}
+  .conseil{display:flex;gap:.6rem;margin-top:1.1rem;padding-top:1rem;border-top:1px solid var(--ligne);font-size:.78rem;color:var(--doux);line-height:1.5}
+  .conseil svg{flex:none;width:1rem;height:1rem;color:var(--vert);margin-top:.1rem}
+
+  footer{text-align:center;font-size:.75rem;color:var(--doux);padding-bottom:1.5rem}
+  @media print{header,.panneau.options,.url,footer,.puces{display:none!important}body{background:#fff}.panneau{border:0}.grille{display:block}}
+</style>
+</head>
+<body>
+<header><div class="barre"><img src="../logo.webp" alt="JORIM"><span>Code QR du lot</span></div></header>
+
+<main>
+  <div class="entete">
+    <div><small id="produit">Traçabilité JORIM</small><h1>Lot <em id="lot">…</em></h1></div>
+  </div>
+
+  <div class="grille">
+    <section class="panneau apercu">
+      <div class="cadre"><i></i><i></i><i></i><i></i><img id="qr" alt="Code QR du lot"></div>
+    </section>
+
+    <section class="panneau options">
+      <div class="titre">Choisissez le format</div>
+      <div class="formats">
+        <label class="format"><input type="radio" name="f" value="png-1000" checked><span class="rond"></span>
+          <div><b>PNG haute définition <em>Recommandé</em></b><span>1000 × 1000 px · Canva, Word, étiquettes</span></div></label>
+        <label class="format"><input type="radio" name="f" value="svg-1000"><span class="rond"></span>
+          <div><b>SVG vectoriel</b><span>Netteté parfaite à toute taille · imprimeur</span></div></label>
+        <label class="format"><input type="radio" name="f" value="png-400"><span class="rond"></span>
+          <div><b>PNG léger</b><span>400 × 400 px · WhatsApp, e-mail</span></div></label>
+      </div>
+      <div class="actions">
+        <button class="btn principal" id="telecharger" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+          <span>Télécharger</span></button>
+        <button class="btn second" type="button" onclick="print()" title="Imprimer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7"/></svg>
+          Imprimer</button>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>JORIM — Traçabilité garantie par lot</footer>
+
+<script>
+(function () {
+  var API = 'https://script.google.com/macros/s/AKfycbxxBPYj4q42i33swXCFIw3VsywnqDArgPJWWCWSixsISEeivzRxEJPX45Rz-NQS_utptg/exec';
+  var id = new URLSearchParams(location.search).get('id') || '';
+  var cible = location.origin + '/?id=' + encodeURIComponent(id);
+  var nom = 'QR-JORIM';
+  function qr(fmt, t) {
+    return 'https://api.qrserver.com/v1/create-qr-code/?size=' + t + 'x' + t + '&margin=20&ecc=M&format=' + fmt + '&data=' + encodeURIComponent(cible);
+  }
+  function $(i) { return document.getElementById(i); }
+  $('qr').src = qr('png', 600);
+
+
+  if (!id) { $('lot').textContent = 'introuvable'; }
+  else fetch(API + '?format=json&id=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (d) {
+    var l = d.lot;
+    if (!l) { $('lot').textContent = 'introuvable'; return; }
+    $('lot').textContent = l.lot;
+    $('produit').textContent = l.produit;
+    document.title = 'JORIM — QR du lot ' + l.lot;
+    nom = 'QR-' + l.lot + '-' + String(l.dateFab).split('/').reverse().join('');
+  }).catch(function () {});
+
+  $('telecharger').onclick = function () {
+    var v = document.querySelector('input[name=f]:checked').value.split('-');
+    var fmt = v[0], t = v[1], b = this, lib = b.querySelector('span');
+    lib.textContent = 'Préparation…';
+    fetch(qr(fmt, t)).then(function (r) { return r.blob(); }).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = nom + (t === '400' ? '-leger' : '') + '.' + fmt;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      lib.textContent = 'Téléchargé ✓';
+      setTimeout(function () { lib.textContent = 'Télécharger'; }, 2500);
+    }).catch(function () { window.open(qr(fmt, t), '_blank'); lib.textContent = 'Télécharger'; });
+  };
+})();
+</script>
+</body>
+</html>
