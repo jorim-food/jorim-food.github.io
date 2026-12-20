@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>JORIM Trace — Administration</title>
+<meta name="theme-color" content="#0b1f5c">
+<link rel="icon" href="../logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Écran de connexion -->
+  <div id="ecran-auth" class="auth" hidden>
+    <div class="auth-carte">
+      <div class="auth-tete"><img src="../logo.webp" alt="JORIM"><div>JORIM Trace</div><small>Espace administrateur</small></div>
+      <div id="auth-contenu"></div>
+    </div>
+  </div>
+
+  <!-- Application -->
+  <div id="app" hidden>
+    <aside class="menu">
+      <div class="menu-tete"><img src="../logo.webp" alt="JORIM"><span>Trace</span></div>
+      <nav id="nav"></nav>
+      <div class="menu-pied">
+        <div id="moi"></div>
+        <button class="lien" id="deconnexion">Se déconnecter</button>
+      </div>
+    </aside>
+    <main class="contenu">
+      <header class="barre-haut">
+        <h1 id="titre"></h1>
+        <div id="actions-titre"></div>
+      </header>
+      <div id="vue"></div>
+    </main>
+  </div>
+
+  <div id="modale" class="modale" hidden><div class="modale-boite"><button class="fermer" aria-label="Fermer">×</button><div id="modale-contenu"></div></div></div>
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

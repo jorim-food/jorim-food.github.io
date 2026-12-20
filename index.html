@@ -3,157 +3,204 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JORIM — Traçabilité</title>
-<meta name="description" content="Fiche de traçabilité des produits JORIM.">
-<meta name="theme-color" content="#0a5cff">
+<title>JORIM Trace — Vérifiez votre produit</title>
+<meta name="description" content="JORIM Trace : saisissez le numéro de lot de votre emballage pour vérifier votre produit JORIM.">
+<meta name="theme-color" content="#0b1f5c">
 <link rel="icon" href="logo.webp">
-<link rel="preload" as="image" href="photo.webp">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  :root{ --bleu:#0a5cff; --bleu-f:#0646c9; --nuit:#0b1f5c; --jaune:#ffd23f; --jaune-f:#e5b416; --vert:#1fa855; --pale:#eef4ff; --doux:#5b6b95; }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{font-size:16px;-webkit-text-size-adjust:100%}
-  html,body{height:100%;overflow:hidden}
-  body{font-family:Fredoka,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;
-    background:
-      radial-gradient(circle at 12% 8%, rgba(255,255,255,.16) 0 4.5rem, transparent 4.6rem),
-      radial-gradient(circle at 98% 30%, rgba(255,255,255,.10) 0 6rem, transparent 6.1rem),
-      radial-gradient(circle at 0% 78%, rgba(255,255,255,.08) 0 4rem, transparent 4.1rem),
-      linear-gradient(180deg, #1a6dff 0%, var(--bleu) 45%, var(--bleu-f) 100%);}
-
-  .ecran{height:100vh;height:100dvh;max-width:28rem;margin:0 auto;display:flex;flex-direction:column;align-items:center;
-    padding:.9rem 1rem .8rem;gap:.7rem;justify-content:space-evenly}
-
-  .logo{flex:none;height:3.6rem;width:auto;filter:drop-shadow(0 .4rem .8rem rgba(0,0,0,.3))}
-
-  /* ---------- Photo + sticker ---------- */
-  .hero{flex:0 1 12rem;min-height:6rem;width:100%;display:flex;justify-content:center;align-items:center;position:relative}
-  .cadre{position:relative;height:100%;max-height:12rem;aspect-ratio:1/1}
-  .cadre img{width:100%;height:100%;object-fit:cover;border-radius:50%;border:.35rem solid #fff;
-    box-shadow:0 1rem 2rem -.6rem rgba(0,0,0,.45);display:block}
-  .sticker{position:absolute;right:-1.4rem;top:-.2rem;width:5.6rem;height:5.6rem;border-radius:50%;background:var(--jaune);color:var(--nuit);
-    display:grid;place-items:center;text-align:center;transform:rotate(10deg);border:.18rem dashed #fff;
-    box-shadow:0 .5rem 1rem -.3rem rgba(0,0,0,.4)}
-  .sticker small{display:block;font-size:.62rem;font-weight:700;letter-spacing:.1em}
-  .sticker b{display:block;font-size:1.05rem;font-weight:700;line-height:1.05}
-  .authentique{position:absolute;left:50%;bottom:-.55rem;transform:translateX(-50%);white-space:nowrap;background:#fff;color:var(--vert);
-    font:700 .68rem Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:.32rem .7rem;border-radius:999px;
-    box-shadow:0 .4rem .8rem -.3rem rgba(0,0,0,.35);display:flex;align-items:center;gap:.3rem}
-  .authentique svg{width:.85rem;height:.85rem}
-
-  /* ---------- Titre ---------- */
-  .titre{flex:none;text-align:center;margin-top:.35rem}
-  h1{font-size:2.5rem;font-weight:700;line-height:1;text-shadow:0 .2rem 0 rgba(0,0,0,.15)}
-  .accroche{font-size:.88rem;font-weight:500;color:#d6e6ff;margin-top:.2rem}
-  .bulle{flex:none;background:var(--jaune);color:var(--nuit);font-size:.95rem;font-weight:600;line-height:1.25;text-align:center;
-    padding:.5rem 1rem;border-radius:1rem;transform:rotate(-1.5deg);max-width:94%;text-wrap:balance;box-shadow:0 .3rem 0 var(--jaune-f)}
-
-  /* ---------- Carte infos ---------- */
-  .carte{flex:none;width:100%;background:#fff;color:var(--nuit);border-radius:1.4rem;padding:.9rem;display:flex;flex-direction:column;gap:.75rem;
-    box-shadow:0 1rem 2rem -1rem rgba(0,0,0,.45)}
-  .grille{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
-  .case{background:var(--pale);border-radius:.85rem;padding:.6rem .75rem}
-  .case small,.ingr small{display:block;font:600 .62rem Inter,sans-serif;color:var(--doux);text-transform:uppercase;letter-spacing:.05em}
-  .case b{display:block;font-size:1.02rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ingr{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;padding:0 .2rem}
-  .ingr span{font-size:.88rem;font-weight:600;background:var(--jaune);padding:.2rem .7rem;border-radius:999px}
-  .ingr span::first-letter{text-transform:uppercase}
-
-  /* ---------- Boutons ---------- */
-  .actions{flex:none;width:100%;display:grid;grid-template-columns:1fr 1fr;gap:.6rem;padding-bottom:.3rem}
-  .btn{display:flex;align-items:center;justify-content:center;gap:.5rem;height:3.2rem;border-radius:1rem;font-size:1.05rem;font-weight:600;
-    text-decoration:none;transition:transform .1s ease, box-shadow .1s ease}
-  .btn svg{width:1.35rem;height:1.35rem;flex:none}
-  .btn span{display:flex;flex-direction:column;line-height:1.1;min-width:0}
-  .btn em{font:500 .66rem Inter,sans-serif;font-style:normal;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .btn:active{transform:translateY(.25rem);box-shadow:none}
-  .wa{background:var(--vert);color:#fff;box-shadow:0 .3rem 0 #13813f}
-  .mail{background:#fff;color:var(--bleu);box-shadow:0 .3rem 0 #b8cdf5}
-  .seul{grid-column:1 / -1}
-
-  /* ---------- Introuvable ---------- */
-  .vide{flex:none;width:100%;background:#fff;color:var(--nuit);border-radius:1.4rem;padding:1.4rem;text-align:center}
-  .vide h2{font-size:1.6rem}.vide p{font:500 .9rem/1.45 Inter,sans-serif;color:var(--doux);margin-top:.4rem}
-
-  @media (prefers-reduced-motion:no-preference){
-    .cadre{animation:pop .6s cubic-bezier(.2,1.4,.4,1) both}
-    .sticker{animation:tampon .5s .35s cubic-bezier(.2,1.6,.4,1) both}
-    .carte,.actions{animation:monte .5s .15s ease-out both}
-    @keyframes pop{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
-    @keyframes tampon{from{opacity:0;transform:rotate(30deg) scale(1.6)}to{opacity:1;transform:rotate(10deg)}}
-    @keyframes monte{from{opacity:0;transform:translateY(.8rem)}to{opacity:1;transform:none}}
-  }
-</style>
-<style>
-  .chargement{flex:none;color:#d6e6ff;font-size:1rem;display:flex;align-items:center;gap:.6rem}
-  .chargement i{width:1.1rem;height:1.1rem;border-radius:50%;border:.18rem solid rgba(255,255,255,.35);border-top-color:#fff;animation:tourne .8s linear infinite}
-  @keyframes tourne{to{transform:rotate(360deg)}}
+  :root{ --marine:#0b1f5c; --marine-2:#13307f; --or:#e5b416; --or-doux:#f6d77a; --creme:#fbf7ee; --texte:#1c2540; --doux:#5d6886;
+         --vert:#16a34a; --orange:#d97706; --rouge:#dc2626; --rayon:18px; }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--texte);background:var(--creme);
+       min-height:100vh;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+  /* En-tête */
+  header{background:radial-gradient(120% 140% at 50% 0%,var(--marine-2) 0%,var(--marine) 60%);color:#fff;text-align:center;
+         padding:28px 20px 70px;position:relative}
+  header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:40px;background:var(--creme);
+         border-radius:50% 50% 0 0/100% 100% 0 0}
+  .logo{height:64px;width:auto;display:block;margin:0 auto 10px}
+  .marque{font-family:Fredoka,sans-serif;font-weight:600;font-size:15px;letter-spacing:4px;text-transform:uppercase;color:var(--or-doux)}
+  h1{font-family:Fredoka,sans-serif;font-weight:700;font-size:30px;margin:6px 0 8px;line-height:1.1}
+  .slogan{font-size:15px;opacity:.9;max-width:340px;margin:0 auto;line-height:1.45;font-style:italic}
+  main{flex:1;width:100%;max-width:520px;margin:-38px auto 0;padding:0 16px 24px;position:relative;z-index:1}
+  /* Carte de recherche */
+  .carte{background:#fff;border-radius:var(--rayon);box-shadow:0 10px 30px rgba(11,31,92,.10);padding:22px 20px}
+  .intro{color:var(--doux);font-size:14.5px;line-height:1.5;margin:0 0 16px}
+  label{display:block;font-weight:700;font-size:14px;margin-bottom:8px;color:var(--marine)}
+  .champ{display:flex;gap:10px;flex-direction:column}
+  input{width:100%;font:600 20px/1 Inter,sans-serif;letter-spacing:1.5px;text-transform:uppercase;text-align:center;color:var(--marine);
+        padding:16px 14px;border:2px solid #d9deea;border-radius:14px;background:#f8f9fc;outline:none;transition:.15s}
+  input:focus{border-color:var(--or);background:#fff;box-shadow:0 0 0 4px rgba(229,180,22,.18)}
+  input::placeholder{color:#a8b0c6;letter-spacing:1px}
+  button.verifier{font:700 17px/1 Inter,sans-serif;color:var(--marine);background:linear-gradient(180deg,#f3c834,var(--or));
+        border:0;border-radius:14px;padding:17px;cursor:pointer;box-shadow:0 4px 0 #b88d0c;transition:transform .1s}
+  button.verifier:active{transform:translateY(2px);box-shadow:0 2px 0 #b88d0c}
+  button.verifier[disabled]{opacity:.7}
+  .aide{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:12px;border-radius:12px;background:#f4f1e6;font-size:13px;color:#5b5440;line-height:1.45}
+  .aide b{color:var(--marine)}
+  /* Résultat */
+  #resultat{margin-top:18px}
+  .bandeau{display:flex;gap:12px;align-items:center;border-radius:14px;padding:14px 16px;color:#fff;font-weight:600;line-height:1.35}
+  .bandeau .ico{font-size:26px;flex:none}
+  .bandeau small{display:block;font-weight:500;opacity:.95;margin-top:2px}
+  .b-ok{background:var(--vert)} .b-alerte{background:var(--orange)} .b-retire{background:var(--rouge)} .b-neutre{background:var(--marine)}
+  .fiche{margin-top:12px;background:#fff;border-radius:var(--rayon);box-shadow:0 10px 30px rgba(11,31,92,.08);overflow:hidden}
+  .tete{display:flex;gap:14px;align-items:center;padding:18px;border-bottom:1px solid #eef0f5}
+  .tete img{width:76px;height:76px;border-radius:50%;object-fit:cover;border:3px solid var(--or);flex:none;background:#eee}
+  .tete h2{font-family:Fredoka,sans-serif;font-size:22px;margin:0;color:var(--marine);line-height:1.1}
+  .tete .ref{font-size:12.5px;color:var(--doux);margin-top:4px}
+  .tete .desc{font-size:13.5px;color:var(--doux);margin-top:6px;line-height:1.4}
+  .lotbadge{display:inline-block;margin-top:8px;background:var(--marine);color:var(--or-doux);font-weight:700;font-size:13px;letter-spacing:.8px;padding:5px 10px;border-radius:8px}
+  dl{margin:0;padding:6px 18px 14px;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+  dl div{padding:11px 0;border-bottom:1px solid #f0f2f7}
+  dl div.large{grid-column:1/-1}
+  dt{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--doux);font-weight:600}
+  dd{margin:4px 0 0;font-weight:600;color:var(--texte);font-size:15px;line-height:1.4}
+  .depasse dd{color:var(--orange)}
+  .allergenes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .allergenes span{background:#fff4d6;color:#7a5800;border:1px solid #f1d27a;border-radius:20px;padding:4px 10px;font-size:13px;font-weight:700}
+  .contact{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 18px 18px}
+  .contact a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;border-radius:12px;padding:12px 8px;font-weight:700;font-size:14px;text-align:center}
+  .contact a small{font-weight:500;font-size:11.5px;opacity:.9;word-break:break-all}
+  .wa{background:#1fa855;color:#fff} .mail{background:var(--marine);color:#fff}
+  .vide{text-align:center;padding:18px 10px 6px;color:var(--doux);font-size:14px;line-height:1.5}
+  .vide a{color:var(--marine);font-weight:700}
+  .charge{display:flex;justify-content:center;padding:20px}
+  .charge i{width:34px;height:34px;border:4px solid #e3e7f1;border-top-color:var(--or);border-radius:50%;animation:t .8s linear infinite}
+  @keyframes t{to{transform:rotate(360deg)}}
+  footer{text-align:center;font-size:12px;color:var(--doux);padding:18px 16px 26px}
+  footer b{color:var(--marine)}
+  @media (min-width:600px){ .champ{flex-direction:row} button.verifier{white-space:nowrap;padding:17px 22px} h1{font-size:36px} }
 </style>
 </head>
 <body>
-<div class="ecran" id="ecran">
+<header>
   <img class="logo" src="logo.webp" alt="JORIM">
-  <div class="hero"><div class="cadre"><img src="photo.webp" alt="Les Cascroute JORIM"><div id="deco"></div></div></div>
-  <div id="contenu" style="display:contents"><div class="chargement"><i></i>Chargement de votre produit…</div></div>
-</div>
+  <div class="marque">JORIM Trace</div>
+  <h1>Vérifiez votre produit</h1>
+  <p class="slogan" id="slogan">Chaque produit a une origine, chaque lot a une histoire.</p>
+</header>
+
+<main>
+  <form class="carte" id="form" autocomplete="off">
+    <p class="intro" id="presentation">Saisissez le numéro de lot imprimé sur votre emballage pour vérifier l'authenticité de votre produit et consulter ses informations de fabrication.</p>
+    <label for="numero">Numéro de lot</label>
+    <div class="champ">
+      <input id="numero" name="numero" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="JOR-20261228-001" required>
+      <button class="verifier" type="submit" id="btn">Vérifier mon produit</button>
+    </div>
+    <div class="aide"><span>🔎</span><span>Le numéro de lot se trouve sur l'étiquette de l'emballage, près de la date. Exemple : <b>JOR-20261228-001</b>.</span></div>
+  </form>
+
+  <section id="resultat" aria-live="polite"></section>
+</main>
+
+<footer>© <span id="annee"></span> <b>JORIM</b> · Traçabilité des produits</footer>
 
 <script>
-(function () {
-  var API = 'https://script.google.com/macros/s/AKfycbxxBPYj4q42i33swXCFIw3VsywnqDArgPJWWCWSixsISEeivzRxEJPX45Rz-NQS_utptg/exec';
-  var WA = '<path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.21 3.07.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35zM12.04 21.5h-.01a9.45 9.45 0 0 1-4.82-1.32l-.35-.21-3.58.94.96-3.49-.23-.36a9.43 9.43 0 0 1-1.45-5.03c0-5.22 4.25-9.47 9.48-9.47a9.4 9.4 0 0 1 6.7 2.78 9.4 9.4 0 0 1 2.77 6.7c0 5.22-4.25 9.46-9.47 9.46zm8.06-17.53A11.33 11.33 0 0 0 12.04.63C5.76.63.65 5.74.65 12.02c0 2.01.52 3.97 1.52 5.69L.55 23.63l6.05-1.59a11.36 11.36 0 0 0 5.44 1.39h.01c6.28 0 11.39-5.11 11.39-11.39 0-3.04-1.18-5.9-3.34-8.06z"/>';
-  var MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
-  var OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-  function e(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-  var contenu=document.getElementById('contenu'), deco=document.getElementById('deco');
+/* JORIM Trace — page publique.
+   Seule la fonction publique verifier_lot est appelée : elle ne renvoie que les informations destinées aux clients. */
+var SUPABASE_URL = 'https://kpxqvfnjmeskijnqxkfl.supabase.co';
+var CLE_PUBLIQUE = 'sb_publishable_lQD8QzOucWeiNaTQAfxb3g_CAxTNsbV'; // clé publique (prévue pour être visible)
 
-  function introuvable(slogan){
-    contenu.innerHTML=(slogan?'<div class="bulle">'+e(slogan)+'</div>':'')+
-      '<section class="vide"><h2>Lot introuvable</h2><p>Ce code ne correspond à aucun lot enregistré. Scannez à nouveau le code QR de l’étiquette ou contactez JORIM.</p></section>';
-    ajuster();
-  }
-  function afficher(d){
-    var l=d.lot; if(!l){introuvable(d.slogan);return;}
-    document.title='JORIM — '+l.produit+' · Lot '+l.lot;
-    deco.innerHTML='<div class="sticker"><div><small>LOT</small><b>'+e(l.lot)+'</b><small>'+e(l.quantite)+' unités</small></div></div>'+
-      '<div class="authentique">'+OK+'Produit authentique</div>';
-    var ingr=String(l.ingredients||'').replace(/[.\s]+$/,'').split(/\s*[,;]\s*/).filter(String)
-      .map(function(i){return '<span>'+e(i)+'</span>';}).join('');
-    var seul=!(l.whatsapp&&l.email);
-    contenu.innerHTML=
-      '<div class="titre"><h1>'+e(l.produit)+'</h1>'+(d.accroche?'<div class="accroche">'+e(d.accroche)+'</div>':'')+'</div>'+
-      '<div class="bulle">'+e(d.slogan)+'</div>'+
-      '<section class="carte"><div class="grille">'+
-        '<div class="case"><small>Fabriqué le</small><b>'+e(l.dateFab)+'</b></div>'+
-        '<div class="case"><small>À consommer avant</small><b>'+e(l.ddm)+'</b></div>'+
-        '<div class="case"><small>Poids net</small><b>'+e(l.poids)+'</b></div>'+
-        '<div class="case"><small>Fabricant</small><b>'+e(l.fabricant)+'</b></div>'+
-      '</div><div class="ingr"><small>Ingrédients</small>'+ingr+'</div></section>'+
-      '<nav class="actions">'+
-        (l.whatsapp?'<a class="btn wa'+(seul?' seul':'')+'" href="'+e(l.whatsappLien)+'"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'+WA+'</svg><span><b>WhatsApp</b><em>'+e(l.whatsapp)+'</em></span></a>':'')+
-        (l.email?'<a class="btn mail'+(seul?' seul':'')+'" href="mailto:'+e(l.email)+'?subject='+encodeURIComponent('Question sur '+l.produit+' – lot '+l.lot)+'">'+MAIL+'<span><b>E-mail</b><em>'+e(l.email)+'</em></span></a>':'')+
-      '</nav>';
-    ajuster();
-  }
+var infos = { whatsapp: '+229 01 95 63 18 80', email: 'pkalifa27@gmail.com' };
+var $ = function (id) { return document.getElementById(id); };
+document.getElementById('annee').textContent = new Date().getFullYear();
 
-  var id=new URLSearchParams(location.search).get('id');
-  if(!id){introuvable();}
-  else fetch(API+'?format=json&id='+encodeURIComponent(id))
-    .then(function(r){return r.json();}).then(afficher)
-    .catch(function(){contenu.innerHTML='<section class="vide"><h2>Connexion impossible</h2><p>Vérifiez votre connexion internet puis rechargez la page.</p></section>';ajuster();});
+function rpc(nom, corps) {
+  return fetch(SUPABASE_URL + '/rest/v1/rpc/' + nom, {
+    method: 'POST',
+    headers: { apikey: CLE_PUBLIQUE, Authorization: 'Bearer ' + CLE_PUBLIQUE, 'Content-Type': 'application/json' },
+    body: JSON.stringify(corps || {})
+  }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function dateFr(iso, long) {
+  if (!iso) return '—';
+  var d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('fr-FR', long ? { day: 'numeric', month: 'long', year: 'numeric' } : { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function waLien(texte) { return 'https://wa.me/' + String(infos.whatsapp).replace(/\D/g, '') + '?text=' + encodeURIComponent(texte); }
+function mailLien(sujet, texte) { return 'mailto:' + infos.email + '?subject=' + encodeURIComponent(sujet) + '&body=' + encodeURIComponent(texte); }
+function boutonsContact(msg, sujet) {
+  return '<div class="contact">' +
+    '<a class="wa" href="' + waLien(msg) + '" target="_blank" rel="noopener">WhatsApp<small>' + esc(infos.whatsapp) + '</small></a>' +
+    '<a class="mail" href="' + mailLien(sujet, msg) + '">E-mail<small>' + esc(infos.email) + '</small></a></div>';
+}
 
-  // Tout tient sur un seul écran
-  var html=document.documentElement, ecran=document.getElementById('ecran');
-  function ajuster(){
-    var t=Math.max(12,Math.min(17,Math.min(innerHeight/46,innerWidth/23)));
-    html.style.fontSize=t+'px';
-    while(ecran.scrollHeight>ecran.clientHeight+1&&t>10){t-=.25;html.style.fontSize=t+'px';}
+// Textes et coordonnées modifiables depuis l'espace administrateur
+rpc('infos_publiques').then(function (p) {
+  if (p.slogan) $('slogan').textContent = p.slogan;
+  if (p.presentation) $('presentation').textContent = p.presentation;
+  if (p.whatsapp) infos.whatsapp = p.whatsapp;
+  if (p.email) infos.email = p.email;
+}).catch(function () {});
+
+function afficher(d, saisie) {
+  var R = $('resultat');
+  if (!d.trouve) {
+    R.innerHTML = '<div class="bandeau b-neutre"><span class="ico">❓</span><div>Numéro introuvable<small>Nous ne trouvons pas le lot « ' + esc(saisie) + ' ». Vérifiez la saisie (lettres, chiffres et tirets).</small></div></div>' +
+      '<div class="fiche"><p class="vide">Le numéro est bien celui imprimé sur votre emballage ?<br>Contactez-nous : nous vérifierons pour vous.</p>' +
+      boutonsContact('Bonjour JORIM, je ne trouve pas le numéro de lot « ' + saisie + ' » sur JORIM Trace.', 'Numéro de lot introuvable') + '</div>';
+    return;
   }
-  window.ajuster=ajuster; ajuster();
-  addEventListener('resize',ajuster);
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ajuster);
-})();
+  var p = d.produit || {};
+  var bandeau;
+  if (d.statut === 'retire') {
+    bandeau = '<div class="bandeau b-retire"><span class="ico">⛔</span><div>Lot retiré du marché — ne pas consommer<small>' + esc(d.message || 'Contactez JORIM pour connaître la marche à suivre.') + '</small></div></div>';
+  } else if (d.statut === 'bloque') {
+    bandeau = '<div class="bandeau b-alerte"><span class="ico">⚠️</span><div>Lot bloqué — ne pas consommer<small>' + esc(d.message || 'Ce lot fait l\'objet d\'une vérification. Contactez JORIM.') + '</small></div></div>';
+  } else if (d.depasse) {
+    bandeau = '<div class="bandeau b-alerte"><span class="ico">⏰</span><div>Produit authentique JORIM — date dépassée<small>La date ' + (d.type_date === 'DLC' ? 'limite de consommation' : 'de durabilité minimale') + ' était le ' + dateFr(d.date_limite, true) + '.</small></div></div>';
+  } else {
+    bandeau = '<div class="bandeau b-ok"><span class="ico">✅</span><div>Produit authentique JORIM<small>Ce lot est reconnu et valide.</small></div></div>';
+  }
+  var contenance = p.contenance ? (String(p.contenance).replace('.', ',') + ' ' + (p.unite || '')) : '';
+  var allerg = (p.allergenes || []).length ? '<div class="allergenes">' + p.allergenes.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('') + '</div>' : '';
+  var libDate = d.type_date === 'DLC' ? 'À consommer jusqu\'au' : 'À consommer de préférence avant';
+  var msg = 'Bonjour JORIM, j\'ai une question sur ' + (p.nom || 'mon produit') + ' (lot ' + d.numero + ', fabriqué le ' + dateFr(d.date_fabrication) + ').';
+  $('resultat').innerHTML = bandeau +
+    '<article class="fiche">' +
+      '<div class="tete">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : '') +
+        '<div><h2>' + esc(p.nom) + '</h2><div class="ref">Réf. ' + esc(p.reference) + '</div>' +
+        (p.description ? '<div class="desc">' + esc(p.description) + '</div>' : '') +
+        '<span class="lotbadge">LOT ' + esc(d.numero) + '</span></div></div>' +
+      '<dl>' +
+        '<div><dt>Fabriqué le</dt><dd>' + dateFr(d.date_fabrication) + '</dd></div>' +
+        '<div class="' + (d.depasse ? 'depasse' : '') + '"><dt>' + libDate + '</dt><dd>' + dateFr(d.date_limite) + '</dd></div>' +
+        (contenance ? '<div><dt>Poids net / volume</dt><dd>' + esc(contenance) + '</dd></div>' : '') +
+        '<div><dt>Fabricant</dt><dd>JORIM</dd></div>' +
+        (p.ingredients ? '<div class="large"><dt>Ingrédients</dt><dd>' + esc(p.ingredients) + '</dd></div>' : '') +
+        (allerg ? '<div class="large"><dt>Allergènes</dt>' + allerg + '</div>' : '') +
+        (d.conservation ? '<div class="large"><dt>Conservation</dt><dd>' + esc(d.conservation) + '</dd></div>' : '') +
+        (d.infos ? '<div class="large"><dt>Informations complémentaires</dt><dd>' + esc(d.infos) + '</dd></div>' : '') +
+      '</dl>' +
+      boutonsContact(msg, 'Question sur le lot ' + d.numero) +
+    '</article>';
+}
+
+function verifier(numero) {
+  numero = String(numero || '').trim().toUpperCase();
+  if (!numero) return;
+  $('btn').disabled = true;
+  $('resultat').innerHTML = '<div class="charge"><i></i></div>';
+  rpc('verifier_lot', { p_numero: numero }).then(function (d) {
+    afficher(d, numero);
+    history.replaceState(null, '', '?lot=' + encodeURIComponent(numero));
+    $('resultat').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }).catch(function () {
+    $('resultat').innerHTML = '<div class="bandeau b-neutre"><span class="ico">📶</span><div>Connexion impossible<small>Vérifiez votre connexion Internet puis réessayez.</small></div></div>';
+  }).then(function () { $('btn').disabled = false; });
+}
+
+$('form').addEventListener('submit', function (e) { e.preventDefault(); $('numero').blur(); verifier($('numero').value); });
+
+// Lien direct : /?lot=JOR-20261228-001
+var initial = new URLSearchParams(location.search).get('lot');
+if (initial) { $('numero').value = initial; verifier(initial); }
 </script>
 </body>
 </html>
