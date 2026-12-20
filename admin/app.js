@@ -374,24 +374,18 @@ async function vueLot(id) {
     <div class="kpi danger"><b>${nb(stock.retire)}</b><span>Retiré du marché</span></div>
     ${Number(stock.corrige) ? `<div class="kpi"><b>${nb(stock.corrige)}</b><span>Corrections</span></div>` : ''}
   </div>
-  <div class="carte"><div class="qr-zone">
-    <div class="qr-cadre" style="width:190px">${qrSvg(lienQR(lot))}</div>
-    <div style="flex:1;min-width:240px">
-      <h2>QR code ${Number(lot.quantite_produite) === 1 ? 'de la bouteille' : 'du lot'}</h2>
-      <p style="color:var(--doux);line-height:1.5;margin-top:0">${Number(lot.quantite_produite) === 1 ? 'Bouteille unique : ce QR code lui est propre.' : `Ce QR code est <b>unique à ce lot</b> : il est le même sur les ${nb(lot.quantite_produite)} ${esc(lot.unite)}(s) du lot.`} Scanné par un client, il ouvre directement la fiche de ce lot. Il ne change jamais.</p>
-      <div style="display:flex;gap:8px;margin-bottom:12px"><div class="qr-url" style="flex:1">${lienQR(lot)}</div><button class="btn btn-clair" id="copier">📋 Copier</button></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-or" id="png">⬇️ PNG haute résolution</button><button class="btn btn-marine" id="svg">⬇️ SVG</button><button class="btn btn-clair" id="imp">🖨️ Imprimer le QR</button></div>
-    </div></div></div>
+  <div class="carte"><h2>Étiquette du lot</h2>
+    <div class="etq-apercu">${etiquetteHTML(lot, 1, Math.ceil(lot.quantite_produite))}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-or" id="b-etq2">🖨️ Imprimer les étiquettes</button><button class="btn btn-clair" id="png">⬇️ QR en PNG</button><button class="btn btn-clair" id="svg">⬇️ QR en SVG</button></div></div>
   <div class="carte"><h2>Mouvements de stock</h2><div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Quantité</th><th>Commentaire</th><th>Enregistré le</th></tr>
     ${mvts.map(m => `<tr><td>${dateFr(m.date_mouvement)}</td><td>${esc(TYPES_MVT[m.type])}</td><td class="num"><b>${m.type === 'production' || (m.type === 'correction' && m.quantite > 0) ? '+' : m.type === 'correction' ? '' : '−'}${nb(m.quantite)}</b></td><td>${esc(m.commentaire || '')}</td><td style="white-space:nowrap">${dateHeure(m.cree_le)}</td></tr>`).join('')}
   </table></div></div>`;
   if ($('#b-mvt')) $('#b-mvt').onclick = () => formMouvement(lot, stock);
   $('#b-etq').onclick = () => formEtiquettes(lot);
   const url = lienQR(lot), nomF = 'QR-' + lot.numero;
-  $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Lien copié.'); } catch (e) { toast(url); } };
+  $('#b-etq2').onclick = () => formEtiquettes(lot);
   $('#png').onclick = async () => telecharger(nomF + '.png', await qrPng(url, 2000));
   $('#svg').onclick = () => telecharger(nomF + '.svg', qrSvg(url), 'image/svg+xml');
-  $('#imp').onclick = () => imprimerQR(url, lot);
   if ($('#b-modif')) $('#b-modif').onclick = () => formModifLot(lot);
   $$('[data-s]').forEach(b => b.onclick = () => formStatut(lot, b.dataset.s));
 }
@@ -468,18 +462,26 @@ function formEtiquettes(lot) {
   });
 }
 /* Étiquette JORIM (modèle fourni) : seules la zone « Traçabilité par lot » et le QR sont remplis automatiquement */
-function imprimerEtiquettes(lot, de, a, total) {
-  const svg = qrSvg(lienQR(lot)), tot = String(total).padStart(3, '0');
+const ETQ_CSS = `.etq{position:relative;width:190mm;max-width:100%;aspect-ratio:1600/631;break-inside:avoid;container-type:inline-size;overflow:hidden;border-radius:1mm;font-family:"Arial Narrow",Arial,Helvetica,sans-serif}
+  .etq .fond{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .etq .trace{position:absolute;left:77.9%;top:13.6%;width:20.4%;height:31.4%;background:#fdf6e3;border-radius:1.2cqw;padding:.9cqw 1cqw;color:#0b1f5c;display:flex;flex-direction:column;justify-content:space-between}
+  .etq .l1{font-weight:700;font-size:1.42cqw;line-height:1.15;white-space:nowrap}.etq .rouge{color:#c8102e}
+  .etq .ligne{display:flex;gap:.6cqw;align-items:center;font-size:1.05cqw;line-height:1.15}.etq .ligne b{font-weight:700}.etq .ico{font-size:1.7cqw}
+  .etq .qr{position:absolute;left:83%;top:46%;width:10.9%;height:24.9%;background:#fff;display:flex;align-items:center;justify-content:center;border-radius:.6cqw}
+  .etq .qr svg{height:94%;width:auto;display:block}`;
+document.head.insertAdjacentHTML('beforeend', `<style>${ETQ_CSS} .etq-apercu .etq{width:100%;max-width:900px;border-radius:10px;box-shadow:0 4px 16px rgba(11,31,92,.15)}</style>`);
+function etiquetteHTML(lot, i, total) {
   const mois = Math.round((new Date(lot.date_limite) - new Date(lot.date_fabrication)) / (30.44 * 864e5));
   const libDate = lot.type_date === 'DLC' ? 'À consommer jusqu\'au' : 'À consommer de préférence avant le';
-  let html = '';
-  for (let i = de; i <= a; i++) {
-    html += `<div class="etq"><img class="fond" src="${URL_ADMIN}img/etiquette-fond.jpg" alt="">
-      <div class="trace"><div class="l1">Lot N° : ${esc(lot.numero)}</div><div class="l1">Bouteille N° : <span class="rouge">${String(i).padStart(3, '0')}/${tot}</span></div>
+  return `<div class="etq"><img class="fond" src="${URL_ADMIN}img/etiquette-fond.jpg" alt="">
+      <div class="trace"><div class="l1">Lot N° : ${esc(lot.numero)}</div><div class="l1">Bouteille N° : <span class="rouge">${String(i).padStart(3, '0')}/${String(total).padStart(3, '0')}</span></div>
         <div class="ligne"><span class="ico">📅</span><div>Date de fabrication :<br><b>${dateFr(lot.date_fabrication)}</b></div></div>
         <div class="ligne"><span class="ico">🕒</span><div>${libDate} : <b>${dateFr(lot.date_limite)}</b>${mois > 0 ? ` (${mois} mois)` : ''}</div></div></div>
-      <div class="qr">${svg}</div></div>`;
-  }
+      <div class="qr">${qrSvg(lienQR(lot))}</div></div>`;
+}
+function imprimerEtiquettes(lot, de, a, total) {
+  let html = '';
+  for (let i = de; i <= a; i++) html += etiquetteHTML(lot, i, total);
   const w = window.open('', '_blank');
   if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
   w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes ${esc(lot.numero)}</title>
@@ -488,13 +490,7 @@ function imprimerEtiquettes(lot, de, a, total) {
   .barre{position:sticky;top:0;z-index:2;background:#0b1f5c;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
   .barre button{background:#e5b416;color:#0b1f5c;border:0;border-radius:8px;padding:9px 16px;font-weight:800;cursor:pointer}
   .planche{width:210mm;margin:12px auto;padding:8mm 10mm;background:#fff;display:grid;gap:5mm}
-  .etq{position:relative;width:190mm;aspect-ratio:1600/631;break-inside:avoid;container-type:inline-size;overflow:hidden;border-radius:1mm}
-  .fond{position:absolute;inset:0;width:100%;height:100%;display:block}
-  .trace{position:absolute;left:77.9%;top:13.6%;width:20.4%;height:31.4%;background:#fdf6e3;border-radius:1.2cqw;padding:.9cqw 1cqw;color:#0b1f5c;display:flex;flex-direction:column;justify-content:space-between}
-  .l1{font-weight:700;font-size:1.42cqw;line-height:1.15;white-space:nowrap}.rouge{color:#c8102e}
-  .ligne{display:flex;gap:.6cqw;align-items:center;font-size:1.05cqw;line-height:1.15}.ligne b{font-weight:700}.ico{font-size:1.7cqw}
-  .qr{position:absolute;left:83%;top:46%;width:10.9%;height:24.9%;background:#fff;display:flex;align-items:center;justify-content:center;border-radius:.6cqw}
-  .qr svg{height:94%;width:auto;display:block}
+  ${ETQ_CSS}
   @media print{body{background:#fff}.barre{display:none}.planche{margin:0;padding:0;width:auto}}</style></head><body>
   <div class="barre"><span><b>Lot ${esc(lot.numero)}</b> — bouteilles ${String(de).padStart(3, '0')} à ${String(a).padStart(3, '0')} · cochez « Graphiques d'arrière-plan » à l'impression</span><button onclick="print()">🖨️ Imprimer</button></div>
   <div class="planche">${html}</div></body></html>`);
@@ -541,13 +537,6 @@ function qrPng(texte, taille) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect((c + m) * k, (r + m) * k, k, k);
   return new Promise(res => cv.toBlob(res, 'image/png'));
 }
-function imprimerQR(url, lot) {
-  const w = window.open('', '_blank'); if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
-  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QR ${esc(lot.numero)}</title><style>body{font-family:system-ui,sans-serif;text-align:center;color:#0b1f5c;padding:30px}svg{width:8cm;height:8cm}h1{margin:10px 0 4px}p{margin:4px}</style></head><body>
-    ${qrSvg(url)}<h1>LOT ${esc(lot.numero)}</h1><p>${esc(lot.nom_produit)}</p><p>Scannez pour vérifier votre produit JORIM</p><script>onload=()=>print()<\/script></body></html>`);
-  w.document.close();
-}
-
 /* =====================================================================
    Historique
    ===================================================================== */
