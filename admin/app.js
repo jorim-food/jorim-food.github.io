@@ -326,8 +326,18 @@ async function formNouveauLot() {
       quantite_produite: Number(d.quantite_produite), unite: d.unite.trim(), recette_version: d.recette_version || null,
       infos_publiques: d.infos_publiques || null, observations: d.observations || null
     })).select().single());
-    fermerModale(); toast('Lot ' + r.numero + ' créé.'); location.hash = '#/lots/' + r.id;
+    fermerModale(); location.hash = '#/lots/' + r.id; setTimeout(() => lotCree(r), 600);
   });
+}
+
+function lotCree(lot) {
+  const n = Math.ceil(lot.quantite_produite);
+  ouvrirModale(`<h2>✅ Lot ${esc(lot.numero)} enregistré</h2>
+    <p>Ses <b>${n} étiquettes</b> (bouteilles 001 à ${String(n).padStart(3, '0')}) portent son QR code unique. Téléchargez-les maintenant pour les imprimer et les coller sur les bouteilles du lot.</p>
+    <div class="etq-apercu" style="margin:12px 0">${etiquetteHTML(lot, 1, n)}</div>
+    <div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Plus tard</button><button class="btn btn-or" id="lc-pdf">⬇️ Télécharger les étiquettes (PDF)</button></div>`);
+  $('#lc-pdf').onclick = async e => { e.currentTarget.disabled = true; e.currentTarget.textContent = 'Préparation du PDF…';
+    try { await telechargerEtiquettesPDF(lot, 1, n, n); fermerModale(); toast('Étiquettes téléchargées.'); } catch (x) { toast(messageErreur(x), true); fermerModale(); } };
 }
 
 async function vueLot(id) {
@@ -376,7 +386,7 @@ async function vueLot(id) {
   </div>
   <div class="carte"><h2>Étiquette du lot</h2>
     <div class="etq-apercu">${etiquetteHTML(lot, 1, Math.ceil(lot.quantite_produite))}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-or" id="b-etq2">🖨️ Imprimer les étiquettes</button><button class="btn btn-clair" id="png">⬇️ QR en PNG</button><button class="btn btn-clair" id="svg">⬇️ QR en SVG</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-or" id="b-pdf">⬇️ Télécharger les étiquettes (PDF)</button><button class="btn btn-clair" id="b-etq2">🖨️ Imprimer / choisir les bouteilles</button><button class="btn btn-clair" id="png">⬇️ QR en PNG</button><button class="btn btn-clair" id="svg">⬇️ QR en SVG</button></div></div>
   <div class="carte"><h2>Mouvements de stock</h2><div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Quantité</th><th>Commentaire</th><th>Enregistré le</th></tr>
     ${mvts.map(m => `<tr><td>${dateFr(m.date_mouvement)}</td><td>${esc(TYPES_MVT[m.type])}</td><td class="num"><b>${m.type === 'production' || (m.type === 'correction' && m.quantite > 0) ? '+' : m.type === 'correction' ? '' : '−'}${nb(m.quantite)}</b></td><td>${esc(m.commentaire || '')}</td><td style="white-space:nowrap">${dateHeure(m.cree_le)}</td></tr>`).join('')}
   </table></div></div>`;
@@ -384,6 +394,9 @@ async function vueLot(id) {
   $('#b-etq').onclick = () => formEtiquettes(lot);
   const url = lienQR(lot), nomF = 'QR-' + lot.numero;
   $('#b-etq2').onclick = () => formEtiquettes(lot);
+  $('#b-pdf').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Préparation du PDF…';
+    try { const n = Math.ceil(lot.quantite_produite); await telechargerEtiquettesPDF(lot, 1, n, n); toast('Étiquettes téléchargées.'); } catch (x) { toast(messageErreur(x), true); }
+    b.disabled = false; b.textContent = '⬇️ Télécharger les étiquettes (PDF)'; };
   $('#png').onclick = async () => telecharger(nomF + '.png', await qrPng(url, 2000));
   $('#svg').onclick = () => telecharger(nomF + '.svg', qrSvg(url), 'image/svg+xml');
   if ($('#b-modif')) $('#b-modif').onclick = () => formModifLot(lot);
@@ -454,13 +467,64 @@ function formEtiquettes(lot) {
   <p class="aide" style="margin-top:-8px">Une étiquette par bouteille, numérotée de 001 à ${String(n).padStart(3, '0')}. Toutes portent <b>le QR code unique du lot</b>. Format 190 × 75 mm, 3 par page A4.</p>
   <form id="fe"><div class="grille"><div class="champ"><label>De la bouteille n°</label><input name="de" type="number" min="1" max="${n}" value="1" required></div>
   <div class="champ"><label>À la bouteille n°</label><input name="a" type="number" min="1" max="${n}" value="${n}" required></div></div>
-  <div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Ouvrir la planche</button></div></form>`);
-  formulaire($('#fe'), async d => {
-    const de = Number(d.de), a = Number(d.a);
-    if (a < de) throw new Error('Le numéro de fin doit être supérieur au numéro de début.');
-    fermerModale(); imprimerEtiquettes(lot, de, a, n);
+  <div class="pied-modale"><button type="button" class="btn btn-clair" id="fe-imp">🖨️ Imprimer</button><button class="btn btn-or" type="submit">⬇️ Télécharger le PDF</button></div></form>`);
+  const bornes = () => { const f = $('#fe'), de = Number(f.de.value), a = Number(f.a.value); if (!(de >= 1 && a <= n && a >= de)) throw new Error('Numéros de bouteilles invalides (1 à ' + n + ').'); return [de, a]; };
+  $('#fe-imp').onclick = () => { try { const [de, a] = bornes(); fermerModale(); imprimerEtiquettes(lot, de, a, n); } catch (e) { toast(e.message, true); } };
+  formulaire($('#fe'), async () => {
+    const [de, a] = bornes();
+    await telechargerEtiquettesPDF(lot, de, a, n);
+    fermerModale(); toast('Étiquettes téléchargées.');
   });
 }
+
+/* ---------- PDF des étiquettes du lot (190 × 75 mm, 3 par page A4) ----------
+   Le fond (modèle JORIM + lot + dates + QR du lot) est dessiné une seule fois ;
+   seul le numéro de bouteille change d'une étiquette à l'autre. */
+function chargerImage(src) {
+  return new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ko(new Error('Image de l\'étiquette introuvable')); i.src = src; });
+}
+async function fondEtiquette(lot) {
+  const img = await chargerImage(URL_ADMIN + 'img/etiquette-fond.jpg');
+  const k = 2, W = 1600, H = 631, cv = document.createElement('canvas'); cv.width = W * k; cv.height = H * k;
+  const g = cv.getContext('2d'); g.scale(k, k); g.drawImage(img, 0, 0, W, H);
+  // Zone « Traçabilité par lot »
+  const x = 1247, y = 86, w = 326, h = 198;
+  g.fillStyle = '#fdf6e3'; g.beginPath(); g.roundRect(x, y, w, h, 18); g.fill();
+  g.fillStyle = '#0b1f5c'; g.textBaseline = 'alphabetic';
+  g.font = 'bold 22px Arial, Helvetica, sans-serif'; g.fillText('Lot N° : ' + lot.numero, x + 14, y + 34, w - 24);
+  const mois = Math.round((new Date(lot.date_limite) - new Date(lot.date_fabrication)) / (30.44 * 864e5));
+  g.font = '26px sans-serif'; g.fillText('📅', x + 12, y + 118); g.fillText('🕒', x + 12, y + 174);
+  g.font = '17px Arial, Helvetica, sans-serif'; g.fillText('Date de fabrication :', x + 50, y + 104);
+  g.font = 'bold 17px Arial, Helvetica, sans-serif'; g.fillText(dateFr(lot.date_fabrication), x + 50, y + 124);
+  g.font = '17px Arial, Helvetica, sans-serif';
+  g.fillText(lot.type_date === 'DLC' ? 'À consommer jusqu\'au :' : 'À consommer de préférence', x + 50, y + 158);
+  g.fillText((lot.type_date === 'DLC' ? '' : 'avant le : ') + dateFr(lot.date_limite) + (mois > 0 ? ` (${mois} mois)` : ''), x + 50, y + 178);
+  // QR code du lot
+  const qx = 1328, qy = 290, qw = 174, qh = 157;
+  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(qx, qy, qw, qh, 10); g.fill();
+  const qr = qrModele(lienQR(lot)), n = qr.getModuleCount(), taille = qh - 10, m = taille / n, ox = qx + (qw - taille) / 2, oy = qy + 5;
+  g.fillStyle = '#0b1f5c';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect(ox + c * m, oy + r * m, m + 0.3, m + 0.3);
+  return cv.toDataURL('image/jpeg', 0.92);
+}
+async function telechargerEtiquettesPDF(lot, de, a, total) {
+  const fond = await fondEtiquette(lot);
+  const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+  const L = 190, H = L * 631 / 1600, s = L / 1600, x0 = 10, ecart = 6, parPage = 3;
+  const tot = String(total).padStart(3, '0');
+  for (let i = de, k = 0; i <= a; i++, k++) {
+    if (k && k % parPage === 0) pdf.addPage();
+    const y0 = 10 + (k % parPage) * (H + ecart);
+    pdf.addImage(fond, 'JPEG', x0, y0, L, H, 'fond', 'FAST');
+    const bx = x0 + (1247 + 14) * s, by = y0 + (86 + 66) * s;
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(22 * s * 72 / 25.4);
+    pdf.setTextColor(11, 31, 92); pdf.text('Bouteille N° : ', bx, by);
+    pdf.setTextColor(200, 16, 46); pdf.text(String(i).padStart(3, '0') + '/' + tot, bx + pdf.getTextWidth('Bouteille N° : '), by);
+    pdf.setDrawColor(200, 200, 200); pdf.setLineWidth(0.1); pdf.rect(x0, y0, L, H);   // repère de découpe
+  }
+  pdf.save(`Etiquettes-${lot.numero}.pdf`);
+}
+
 /* Étiquette JORIM (modèle fourni) : seules la zone « Traçabilité par lot » et le QR sont remplis automatiquement */
 const ETQ_CSS = `.etq{position:relative;width:190mm;max-width:100%;aspect-ratio:1600/631;break-inside:avoid;container-type:inline-size;overflow:hidden;border-radius:1mm;font-family:"Arial Narrow",Arial,Helvetica,sans-serif}
   .etq .fond{position:absolute;inset:0;width:100%;height:100%;display:block}
