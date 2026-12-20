@@ -176,7 +176,7 @@ function afficher(d, saisie) {
   $('resultat').innerHTML = bandeau +
     '<article class="fiche">' +
       '<div class="tete">' + (p.photo ? '<img src="' + esc(p.photo) + '" alt="">' : '') +
-        '<div><h2>' + esc(p.nom) + '</h2><div class="ref">Réf. ' + esc(p.reference) + '</div>' +
+        '<div><h2>' + esc(p.nom) + '</h2>' + (p.reference ? '<div class="ref">Réf. ' + esc(p.reference) + '</div>' : '') +
         (p.description ? '<div class="desc">' + esc(p.description) + '</div>' : '') +
         '<span class="lotbadge">LOT ' + esc(d.numero) + '</span></div></div>' +
       '<dl>' +

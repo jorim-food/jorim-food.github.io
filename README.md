@@ -28,12 +28,16 @@ Scripts dans `supabase/` (rejouables) :
 - `002_donnees_initiales.sql` — paramètres et produit « Les Cascroutes ».
 - `003_qr_par_lot.sql` — QR code unique par lot (`code_qr`) et fonction publique `verifier_qr`.
 
-Ordre d'exécution : 001 → 002 → 003.
+- `004_infos_produit_dans_lot.sql` — vente uniquement par lot : nom, contenance, ingrédients, allergènes, conservation et photo sont saisis dans chaque lot (plus d'onglet Produits).
+
+Ordre d'exécution : 001 → 002 → 003 → 004.
+
+## Étiquettes
+Modèle fourni par JORIM : `admin/img/etiquette-fond.jpg` (190 × 75 mm, 3 par page A4). Seules la zone « Traçabilité par lot » (n° de lot, n° de bouteille, dates) et le QR code du lot sont remplis automatiquement.
 
 ## Rôles
 | Action | Admin | Production | Stock / commercial |
 |---|---|---|---|
-| Produits | ✅ | lecture | lecture |
 | Créer / modifier des lots | ✅ | ✅ | lecture |
 | Bloquer / retirer un lot | ✅ | ✅ | — |
 | Ventes, dons, pertes | ✅ | — | ✅ |

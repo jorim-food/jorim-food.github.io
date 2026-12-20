@@ -21,7 +21,6 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
 let moi = null;            // { id, email, nom, role, actif }
 let parametres = {};
-let produitsCache = [];
 
 const ROLES = { admin: 'Administrateur', production: 'Responsable de production', stock: 'Responsable stock / commercial' };
 const TYPES_MVT = { production: 'Production', vente: 'Vente', offert: 'Offert / don', perte: 'Perte / destruction', retrait: 'Retrait du marché', correction: 'Correction d\'inventaire' };
@@ -29,7 +28,6 @@ const ALLERGENES = ['Gluten (blé)', 'Œufs', 'Lait', 'Arachides', 'Fruits à co
 
 /* ---------- Droits (miroir des règles de la base) ---------- */
 const peut = {
-  produits: () => moi.role === 'admin',
   lots: () => ['admin', 'production'].includes(moi.role),
   statut: () => ['admin', 'production'].includes(moi.role),
   admin: () => moi.role === 'admin',
@@ -168,7 +166,6 @@ $('#deconnexion').onclick = async () => { await sb.auth.signOut(); moi = null; l
    ===================================================================== */
 const PAGES = [
   ['tableau', '📊', 'Tableau de bord', () => true, vueTableau],
-  ['produits', '🥨', 'Produits', () => true, vueProduits],
   ['lots', '🏷️', 'Lots', () => true, vueLots],
   ['stocks', '📦', 'Stocks', () => true, vueStocks],
   ['historique', '🕘', 'Historique', () => true, vueHistorique],
@@ -191,25 +188,24 @@ async function router() {
 }
 window.addEventListener('hashchange', router);
 
-async function chargerProduits() { produitsCache = await q(sb.from('produits').select('*').order('nom')); return produitsCache; }
 
 /* =====================================================================
    Tableau de bord
    ===================================================================== */
 async function vueTableau() {
   const alerte = Number(parametres.alerte_jours || 30);
-  const [nbProduits, stocks, hist] = await Promise.all([
-    q(sb.from('produits').select('id', { count: 'exact', head: true }).eq('actif', true)),
+  const [stocks, hist] = await Promise.all([
     q(sb.from('stock_lots').select('*').order('date_limite')),
     q(sb.from('historique').select('quand,auteur_email,action,table_nom,objet').order('id', { ascending: false }).limit(10)),
   ]);
+  const nbProduits = new Set(stocks.map(l => l.produit)).size;
   const somme = k => stocks.reduce((s, l) => s + Number(l[k] || 0), 0);
   const proches = stocks.filter(l => l.statut === 'actif' && Number(l.disponible) > 0 && joursAvant(l.date_limite) <= alerte);
   const bloques = stocks.filter(l => l.statut !== 'actif');
   $('#vue').innerHTML = `
     <div class="moi-mobile">Connecté : <b>${esc(moi.nom || moi.email)}</b> (${esc(ROLES[moi.role])}) · <button class="lien" onclick="document.getElementById('deconnexion').click()">Se déconnecter</button></div>
     <div class="kpis">
-      <div class="kpi"><b>${nbProduits}</b><span>Produits actifs</span></div>
+      <div class="kpi"><b>${nbProduits}</b><span>Produits différents</span></div>
       <div class="kpi"><b>${stocks.length}</b><span>Lots enregistrés</span></div>
       <div class="kpi"><b>${nb(somme('produit_qte'))}</b><span>Quantité produite</span></div>
       <div class="kpi ok"><b>${nb(somme('disponible'))}</b><span>Quantité disponible</span></div>
@@ -236,77 +232,21 @@ function tableHistorique(h) {
 }
 
 /* =====================================================================
-   Produits
-   ===================================================================== */
-async function vueProduits() {
-  const produits = await chargerProduits();
-  if (peut.produits()) $('#actions-titre').innerHTML = '<button class="btn btn-or" id="nouveau">+ Nouveau produit</button>';
-  $('#vue').innerHTML = `<div class="carte"><div class="table-wrap"><table>
-    <tr><th>Produit</th><th>Référence</th><th>Contenance</th><th>Conservation</th><th>Statut</th></tr>
-    ${produits.map(p => `<tr class="clic" data-id="${p.id}"><td><div class="produit-mini">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : ''}<b>${esc(p.nom)}</b></div></td>
-      <td class="code">${esc(p.reference)}</td><td>${p.contenance ? nb(p.contenance) + ' ' + esc(p.unite_contenance) : '—'}</td>
-      <td>${p.duree_conservation_jours} j (${p.type_date})</td><td>${p.actif ? '<span class="pastille p-actif">Actif</span>' : '<span class="pastille p-inactif">Désactivé</span>'}</td></tr>`).join('') || '<tr><td colspan="5" class="vide">Aucun produit.</td></tr>'}
-  </table></div></div>`;
-  if ($('#nouveau')) $('#nouveau').onclick = () => formProduit();
-  $$('#vue tr[data-id]').forEach(tr => tr.onclick = () => formProduit(produits.find(p => p.id == tr.dataset.id)));
-}
-function formProduit(p) {
-  const lecture = !peut.produits();
-  const v = p || { unite_contenance: 'g', duree_conservation_jours: 90, type_date: 'DDM', allergenes: [], actif: true };
-  const autres = (v.allergenes || []).filter(a => !ALLERGENES.includes(a)).join(', ');
-  ouvrirModale(`<h2>${p ? esc(p.nom) : 'Nouveau produit'}</h2>
-  <form id="fp"><fieldset ${lecture ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="grille">
-    <div class="champ"><label>Nom du produit *</label><input name="nom" required value="${esc(v.nom)}"></div>
-    <div class="champ"><label>Référence *</label><input name="reference" required value="${esc(v.reference)}" placeholder="CASC-1KG" style="text-transform:uppercase"></div>
-    <div class="champ"><label>Catégorie</label><input name="categorie" value="${esc(v.categorie)}" placeholder="Snacks"></div>
-    <div class="champ"><label>Poids net / volume</label><div style="display:flex;gap:8px"><input name="contenance" type="number" step="any" min="0" value="${esc(v.contenance)}"><select name="unite_contenance" style="width:90px">${['g', 'kg', 'ml', 'cl', 'L', 'pièce(s)'].map(u => `<option ${u === v.unite_contenance ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
-    <div class="champ large"><label>Description</label><textarea name="description">${esc(v.description)}</textarea></div>
-    <div class="champ large"><label>Ingrédients</label><textarea name="ingredients">${esc(v.ingredients)}</textarea></div>
-    <div class="champ large"><label>Allergènes</label><div class="cases">${ALLERGENES.map(a => `<label><input type="checkbox" name="al" value="${esc(a)}" ${(v.allergenes || []).includes(a) ? 'checked' : ''}>${esc(a)}</label>`).join('')}</div>
-      <input name="autres" value="${esc(autres)}" placeholder="Autres allergènes (séparés par des virgules)" style="margin-top:8px"></div>
-    <div class="champ large"><label>Conditions de conservation</label><textarea name="conservation">${esc(v.conservation)}</textarea></div>
-    <div class="champ"><label>Durée de conservation (jours)</label><input name="duree_conservation_jours" type="number" min="1" required value="${esc(v.duree_conservation_jours)}"><div class="aide">Sert à proposer la date limite des lots.</div></div>
-    <div class="champ"><label>Type de date</label><select name="type_date"><option value="DDM" ${v.type_date === 'DDM' ? 'selected' : ''}>DDM — à consommer de préférence avant</option><option value="DLC" ${v.type_date === 'DLC' ? 'selected' : ''}>DLC — à consommer jusqu'au</option></select></div>
-    <div class="champ large"><label>Photo</label>${v.photo_url ? `<img src="${esc(v.photo_url)}" alt="" style="width:70px;height:70px;border-radius:50%;object-fit:cover;border:2px solid var(--or);display:block;margin-bottom:8px">` : ''}<input name="photo" type="file" accept="image/*"></div>
-    ${p ? `<div class="champ large"><label class="cases" style="display:block"><label><input type="checkbox" name="actif" ${v.actif ? 'checked' : ''}> Produit actif (décochez pour le désactiver : plus de nouveaux lots)</label></label></div>` : ''}
-  </div></fieldset>
-  <div class="pied-modale">${lecture ? '<span class="aide">Lecture seule : seul un administrateur peut modifier les produits.</span>' : `<button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Enregistrer</button>`}</div></form>`);
-  if (lecture) return;
-  formulaire($('#fp'), async (d, form) => {
-    const al = $$('input[name=al]:checked', form).map(i => i.value).concat(String(d.autres || '').split(',').map(s => s.trim()).filter(Boolean));
-    const ligne = { nom: d.nom.trim(), reference: d.reference.trim().toUpperCase(), categorie: d.categorie || null, description: d.description || null,
-      contenance: d.contenance ? Number(d.contenance) : null, unite_contenance: d.unite_contenance, ingredients: d.ingredients || null, allergenes: al,
-      conservation: d.conservation || null, duree_conservation_jours: Number(d.duree_conservation_jours), type_date: d.type_date };
-    if (p) ligne.actif = !!form.actif.checked;
-    const fichier = form.photo.files[0];
-    if (fichier) {
-      if (fichier.size > 3e6) throw new Error('Photo trop lourde (3 Mo maximum).');
-      const chemin = ligne.reference.replace(/[^A-Z0-9-]/g, '') + '-' + Date.now() + '.' + (fichier.name.split('.').pop() || 'jpg').toLowerCase();
-      const { error } = await sb.storage.from('produits').upload(chemin, fichier, { upsert: true, contentType: fichier.type });
-      if (error) throw error;
-      ligne.photo_url = sb.storage.from('produits').getPublicUrl(chemin).data.publicUrl;
-    }
-    if (p) await q(sb.from('produits').update(ligne).eq('id', p.id));
-    else await q(sb.from('produits').insert(ligne));
-    fermerModale(); toast(p ? 'Produit modifié.' : 'Produit ajouté.'); router();
-  });
-}
-
-/* =====================================================================
    Lots
    ===================================================================== */
 async function vueLots(id) {
   if (id) return vueLot(id);
-  const [stocks] = await Promise.all([q(sb.from('stock_lots').select('*').order('lot_id', { ascending: false })), chargerProduits()]);
+  const stocks = await q(sb.from('stock_lots').select('*').order('lot_id', { ascending: false }));
+  const noms = [...new Set(stocks.map(x => x.produit))].sort();
   if (peut.lots()) $('#actions-titre').innerHTML = '<button class="btn btn-or" id="nouveau">+ Nouveau lot</button>';
   $('#vue').innerHTML = `<div class="carte">
-    <div class="filtres"><input id="f-texte" placeholder="🔎 Rechercher un numéro de lot"><select id="f-produit"><option value="">Tous les produits</option>${produitsCache.map(p => `<option value="${p.id}">${esc(p.nom)}</option>`).join('')}</select>
+    <div class="filtres"><input id="f-texte" placeholder="🔎 Rechercher un numéro de lot"><select id="f-produit"><option value="">Tous les produits</option>${noms.map(n => `<option>${esc(n)}</option>`).join('')}</select>
       <select id="f-statut"><option value="">Tous les statuts</option><option value="actif">Actifs</option><option value="bloque">Bloqués</option><option value="retire">Retirés</option><option value="proche">Date proche / dépassée</option></select></div>
     <div class="table-wrap"><table id="t-lots"></table></div></div>`;
   const dessiner = () => {
     const t = $('#f-texte').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), pr = $('#f-produit').value, st = $('#f-statut').value;
     const alerte = Number(parametres.alerte_jours || 30);
-    const l = stocks.filter(x => (!t || x.numero.replace(/[^A-Z0-9]/g, '').includes(t)) && (!pr || x.produit_id == pr)
+    const l = stocks.filter(x => (!t || x.numero.replace(/[^A-Z0-9]/g, '').includes(t)) && (!pr || x.produit === pr)
       && (!st || (st === 'proche' ? joursAvant(x.date_limite) <= alerte : x.statut === st)));
     $('#t-lots').innerHTML = `<tr><th>N° de lot</th><th>Produit</th><th>Fabriqué le</th><th>Date limite</th><th class="num">Produit</th><th class="num">Disponible</th><th>Statut</th></tr>` +
       (l.map(x => `<tr class="clic" data-lot="${x.lot_id}"><td class="code">${esc(x.numero)}${Number(x.produit_qte) === 1 ? ' <span class="pastille p-inactif">unité</span>' : ''}</td><td>${esc(x.produit)}</td><td>${dateFr(x.date_fabrication)}</td><td>${dateFr(x.date_limite)}${pastilleDate(x)}</td><td class="num">${nb(x.produit_qte)}</td><td class="num"><b>${nb(x.disponible)}</b> <small>${esc(x.unite)}</small></td><td>${pastilleStatut(x.statut)}</td></tr>`).join('')
@@ -318,50 +258,85 @@ async function vueLots(id) {
   if ($('#nouveau')) $('#nouveau').onclick = formNouveauLot;
 }
 
-function formNouveauLot() {
-  const actifs = produitsCache.filter(p => p.actif);
-  if (!actifs.length) return toast('Ajoutez d\'abord un produit actif.', true);
+
+/* Champs « produit » saisis dans chaque lot (vente uniquement par lot) */
+function champsProduit(v) {
+  const autres = (v.allergenes || []).filter(a => !ALLERGENES.includes(a)).join(', ');
+  return `
+    <div class="champ"><label>Nom du produit *</label><input name="nom_produit" required value="${esc(v.nom_produit)}" placeholder="Les Cascroutes"></div>
+    <div class="champ"><label>Poids net / volume</label><div style="display:flex;gap:8px"><input name="contenance" type="number" step="any" min="0" value="${esc(v.contenance)}"><select name="unite_contenance" style="width:100px">${['L', 'cl', 'ml', 'kg', 'g', 'pièce(s)'].map(u => `<option ${u === v.unite_contenance ? 'selected' : ''}>${u}</option>`).join('')}</select></div></div>
+    <div class="champ large"><label>Description</label><textarea name="description">${esc(v.description)}</textarea></div>
+    <div class="champ large"><label>Ingrédients</label><textarea name="ingredients">${esc(v.ingredients)}</textarea></div>
+    <div class="champ large"><label>Allergènes</label><div class="cases">${ALLERGENES.map(a => `<label><input type="checkbox" name="al" value="${esc(a)}" ${(v.allergenes || []).includes(a) ? 'checked' : ''}>${esc(a)}</label>`).join('')}</div>
+      <input name="autres" value="${esc(autres)}" placeholder="Autres allergènes (séparés par des virgules)" style="margin-top:8px"></div>
+    <div class="champ large"><label>Conditions de conservation</label><textarea name="conservation">${esc(v.conservation)}</textarea></div>
+    <div class="champ large"><label>Photo du produit</label><div style="display:flex;gap:12px;align-items:center">${v.photo_url ? `<img src="${esc(v.photo_url)}" alt="" style="width:60px;height:60px;border-radius:50%;object-fit:cover;border:2px solid var(--or)">` : ''}<input name="photo" type="file" accept="image/*"></div><div class="aide">Laissez vide pour garder la photo actuelle.</div></div>`;
+}
+async function lireChampsProduit(d, form, ancien) {
+  const r = {
+    nom_produit: d.nom_produit.trim(), description: d.description || null,
+    contenance: d.contenance ? Number(d.contenance) : null, unite_contenance: d.unite_contenance,
+    ingredients: d.ingredients || null, conservation: d.conservation || null,
+    allergenes: $$('input[name=al]:checked', form).map(i => i.value).concat(String(d.autres || '').split(',').map(x => x.trim()).filter(Boolean)),
+    photo_url: (ancien && ancien.photo_url) || null
+  };
+  const fichier = form.photo.files[0];
+  if (fichier) {
+    if (fichier.size > 3e6) throw new Error('Photo trop lourde (3 Mo maximum).');
+    const chemin = 'lot-' + Date.now() + '.' + ((fichier.name.split('.').pop() || 'jpg').toLowerCase());
+    const { error } = await sb.storage.from('produits').upload(chemin, fichier, { contentType: fichier.type });
+    if (error) throw error;
+    r.photo_url = sb.storage.from('produits').getPublicUrl(chemin).data.publicUrl;
+  }
+  return r;
+}
+const MODELE_LOT = { nom_produit: 'Les Cascroutes', contenance: 1, unite_contenance: 'L', description: 'Petits cailloux croustillants à l\'extérieur, fondants à l\'intérieur.',
+  ingredients: 'Blé, œufs, lait.', allergenes: ['Gluten (blé)', 'Œufs', 'Lait'], conservation: 'Endroit frais et sec.', photo_url: URL_PUBLIQUE + 'photo.webp', unite: 'bouteille' };
+
+async function formNouveauLot() {
+  // Les informations du dernier lot sont reprises : il suffit de les ajuster
+  const dernier = (await q(sb.from('lots').select('nom_produit,description,contenance,unite_contenance,ingredients,allergenes,conservation,photo_url,unite,type_date').order('id', { ascending: false }).limit(1)))[0] || MODELE_LOT;
   const prefixe = parametres.prefixe_lot || 'JOR';
-  ouvrirModale(`<h2>Nouveau lot de production</h2>
+  ouvrirModale(`<h2>Nouveau lot</h2>
+  <p class="aide" style="margin-top:-8px">Les informations du produit sont reprises du dernier lot : vérifiez-les et modifiez si besoin.</p>
   <form id="fl"><div class="grille">
-    <div class="champ large"><label>Produit *</label><select name="produit_id" required>${actifs.map(p => `<option value="${p.id}">${esc(p.nom)} (${esc(p.reference)})</option>`).join('')}</select></div>
     <div class="champ"><label>Date de fabrication *</label><input name="date_fabrication" type="date" required value="${aujourdhui()}" max="${aujourdhui()}"></div>
-    <div class="champ"><label>Date limite *</label><input name="date_limite" type="date" required><div class="aide" id="aide-date"></div></div>
-    <div class="champ"><label>Quantité produite *</label><input name="quantite_produite" type="number" min="0.01" step="any" required placeholder="30"><div class="aide">Bouteille unique : saisissez 1 (elle aura son propre QR code).</div></div>
-    <div class="champ"><label>Unité</label><input name="unite" value="sachet" list="unites" required><datalist id="unites"><option>sachet</option><option>bouteille</option><option>pot</option><option>carton</option><option>kg</option><option>unité</option></datalist></div>
-    <div class="champ"><label>Recette / version</label><input name="recette_version" placeholder="ex. Recette v2"></div>
     <div class="champ"><label>Numéro attribué</label><input id="apercu" disabled><div class="aide">Numéro et QR code unique attribués automatiquement.</div></div>
-    <div class="champ large"><label>Conditions de conservation (si différentes du produit)</label><textarea name="conservation" id="cons"></textarea></div>
+    <div class="champ"><label>Type de date</label><select name="type_date"><option value="DDM" ${dernier.type_date !== 'DLC' ? 'selected' : ''}>DDM — à consommer de préférence avant</option><option value="DLC" ${dernier.type_date === 'DLC' ? 'selected' : ''}>DLC — à consommer jusqu'au</option></select></div>
+    <div class="champ"><label>Date limite *</label><input name="date_limite" type="date" required><div class="aide">Proposée : fabrication + 3 mois.</div></div>
+    <div class="champ"><label>Nombre de bouteilles / unités *</label><input name="quantite_produite" type="number" min="1" step="1" required placeholder="30"><div class="aide">Bouteille unique : saisissez 1.</div></div>
+    <div class="champ"><label>Unité</label><input name="unite" value="${esc(dernier.unite || 'bouteille')}" list="unites" required><datalist id="unites"><option>bouteille</option><option>sachet</option><option>pot</option><option>carton</option><option>unité</option></datalist></div>
+    ${champsProduit(dernier)}
+    <div class="champ"><label>Recette / version</label><input name="recette_version" placeholder="ex. Recette v2"></div>
+    <div class="champ"></div>
     <div class="champ large"><label>Informations complémentaires <small>(visibles par les clients)</small></label><textarea name="infos_publiques"></textarea></div>
     <div class="champ large"><label>Observations internes <small>(jamais visibles par les clients)</small></label><textarea name="observations"></textarea></div>
   </div><div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Créer le lot</button></div></form>`);
   const f = $('#fl');
   const maj = () => {
-    const p = actifs.find(x => x.id == f.produit_id.value);
-    f.date_limite.value = ajouterJours(f.date_fabrication.value, p.duree_conservation_jours);
-    $('#aide-date').textContent = `${p.type_date} proposée : fabrication + ${p.duree_conservation_jours} jours.`;
-    $('#cons').placeholder = p.conservation || '';
+    const d = new Date(f.date_fabrication.value + 'T12:00:00'); d.setMonth(d.getMonth() + 3);
+    f.date_limite.value = d.toISOString().slice(0, 10);
     $('#apercu').value = `${prefixe}-${f.date_fabrication.value.replace(/-/g, '')}-…`;
   };
-  f.produit_id.onchange = maj; f.date_fabrication.onchange = maj; maj();
-  formulaire(f, async d => {
-    const p = actifs.find(x => x.id == d.produit_id);
-    const r = await q(sb.from('lots').insert({
-      produit_id: Number(d.produit_id), date_fabrication: d.date_fabrication, date_limite: d.date_limite, type_date: p.type_date,
+  f.date_fabrication.onchange = maj; maj();
+  formulaire(f, async (d, form) => {
+    const infos = await lireChampsProduit(d, form, dernier);
+    const r = await q(sb.from('lots').insert(Object.assign(infos, {
+      date_fabrication: d.date_fabrication, date_limite: d.date_limite, type_date: d.type_date,
       quantite_produite: Number(d.quantite_produite), unite: d.unite.trim(), recette_version: d.recette_version || null,
-      conservation: d.conservation || null, infos_publiques: d.infos_publiques || null, observations: d.observations || null
-    }).select().single());
+      infos_publiques: d.infos_publiques || null, observations: d.observations || null
+    })).select().single());
     fermerModale(); toast('Lot ' + r.numero + ' créé.'); location.hash = '#/lots/' + r.id;
   });
 }
 
 async function vueLot(id) {
   const [lot, stock, mvts] = await Promise.all([
-    q(sb.from('lots').select('*, produits(*)').eq('id', id).single()),
+    q(sb.from('lots').select('*').eq('id', id).single()),
     q(sb.from('stock_lots').select('*').eq('lot_id', id).single()),
     q(sb.from('mouvements_stock').select('*').eq('lot_id', id).order('id', { ascending: false })),
   ]);
-  const p = lot.produits;
+  const p = { nom: lot.nom_produit, photo_url: lot.photo_url };
   $('#titre').textContent = 'Lot ' + lot.numero;
   const act = [`<a class="btn btn-clair" href="${lienQR(lot)}" target="_blank" rel="noopener">👁️ Vue client</a>`,
     `<button class="btn btn-clair" id="b-etq">🖨️ Étiquettes</button>`];
@@ -373,7 +348,7 @@ async function vueLot(id) {
   $('#vue').innerHTML = `<a class="retour" href="#/lots">← Tous les lots</a>
   ${lot.statut !== 'actif' ? `<div class="carte" style="border-left:4px solid ${lot.statut === 'retire' ? 'var(--rouge)' : 'var(--orange)'}"><b>${lot.statut === 'retire' ? '⛔ Lot retiré du marché' : '⚠️ Lot bloqué'}</b><br><span style="color:var(--doux)">Message affiché aux clients :</span> ${esc(lot.motif_statut)}</div>` : ''}
   <div class="carte"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
-    <div class="produit-mini">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : ''}<div><h2 style="margin:0">${esc(p.nom)}</h2><span class="code" style="font-size:13px">${esc(p.reference)}</span></div></div>
+    <div class="produit-mini">${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="">` : ''}<div><h2 style="margin:0">${esc(p.nom)}</h2><span style="font-size:13px;color:var(--doux)">${lot.contenance ? nb(lot.contenance) + ' ' + esc(lot.unite_contenance || '') : ''}</span></div></div>
     <div>${pastilleStatut(lot.statut)}${pastilleDate(lot)}</div></div>
     <dl class="info-lot">
       <div><dt>N° de lot</dt><dd class="code">${esc(lot.numero)}</dd></div>
@@ -382,6 +357,9 @@ async function vueLot(id) {
       <div><dt>Recette</dt><dd>${esc(lot.recette_version || '—')}</dd></div>
       <div><dt>Créé le</dt><dd>${dateHeure(lot.cree_le)}</dd></div>
     </dl>
+    ${lot.description ? `<p><b>Description :</b> ${esc(lot.description)}</p>` : ''}
+    ${lot.ingredients ? `<p><b>Ingrédients :</b> ${esc(lot.ingredients)}</p>` : ''}
+    ${(lot.allergenes || []).length ? `<p><b>Allergènes :</b> ${esc(lot.allergenes.join(', '))}</p>` : ''}
     ${lot.conservation ? `<p><b>Conservation :</b> ${esc(lot.conservation)}</p>` : ''}
     ${lot.infos_publiques ? `<p><b>Infos clients :</b> ${esc(lot.infos_publiques)}</p>` : ''}
     ${lot.observations ? `<p><b>Observations internes :</b> ${esc(lot.observations)}</p>` : ''}
@@ -420,19 +398,20 @@ async function vueLot(id) {
 
 function formModifLot(lot) {
   ouvrirModale(`<h2>Modifier le lot ${esc(lot.numero)}</h2>
-  <p class="aide" style="margin-top:-8px">Le numéro, le produit et la quantité produite ne sont pas modifiables (utilisez une correction de stock). Chaque modification est inscrite dans l'historique.</p>
+  <p class="aide" style="margin-top:-8px">Le numéro, le QR code et la quantité produite ne sont pas modifiables (utilisez une correction de stock). Chaque modification est inscrite dans l'historique.</p>
   <form id="fm"><div class="grille">
     <div class="champ"><label>Date de fabrication</label><input name="date_fabrication" type="date" required value="${lot.date_fabrication}"></div>
     <div class="champ"><label>Date limite</label><input name="date_limite" type="date" required value="${lot.date_limite}"></div>
     <div class="champ"><label>Recette / version</label><input name="recette_version" value="${esc(lot.recette_version)}"></div>
     <div class="champ"><label>Unité</label><input name="unite" required value="${esc(lot.unite)}"></div>
-    <div class="champ large"><label>Conditions de conservation</label><textarea name="conservation">${esc(lot.conservation)}</textarea></div>
+    ${champsProduit(lot)}
     <div class="champ large"><label>Informations complémentaires (visibles par les clients)</label><textarea name="infos_publiques">${esc(lot.infos_publiques)}</textarea></div>
     <div class="champ large"><label>Observations internes</label><textarea name="observations">${esc(lot.observations)}</textarea></div>
   </div><div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Enregistrer</button></div></form>`);
-  formulaire($('#fm'), async d => {
-    await q(sb.from('lots').update({ date_fabrication: d.date_fabrication, date_limite: d.date_limite, recette_version: d.recette_version || null, unite: d.unite,
-      conservation: d.conservation || null, infos_publiques: d.infos_publiques || null, observations: d.observations || null }).eq('id', lot.id));
+  formulaire($('#fm'), async (d, form) => {
+    const infos = await lireChampsProduit(d, form, lot);
+    await q(sb.from('lots').update(Object.assign(infos, { date_fabrication: d.date_fabrication, date_limite: d.date_limite, recette_version: d.recette_version || null, unite: d.unite,
+      infos_publiques: d.infos_publiques || null, observations: d.observations || null })).eq('id', lot.id));
     fermerModale(); toast('Lot modifié.'); router();
   });
 }
@@ -475,47 +454,50 @@ function formMouvement(lot, stock, apres) {
   });
 }
 
-/* ---------- Étiquettes : QR permanent + numéro de lot (jamais de numéro par emballage) ---------- */
 function formEtiquettes(lot) {
+  const n = Math.min(Math.ceil(lot.quantite_produite), 500);
   ouvrirModale(`<h2>Étiquettes du lot ${esc(lot.numero)}</h2>
-  <p class="aide" style="margin-top:-8px">Toutes les étiquettes de ce lot portent <b>le QR code unique du lot</b> et son numéro. Format 190 × 52 mm, 5 par page A4.</p>
-  <form id="fe"><div class="champ"><label>Nombre d'étiquettes</label><input name="n" type="number" min="1" max="500" value="${Math.min(Math.ceil(lot.quantite_produite), 500)}" required></div>
+  <p class="aide" style="margin-top:-8px">Une étiquette par bouteille, numérotée de 001 à ${String(n).padStart(3, '0')}. Toutes portent <b>le QR code unique du lot</b>. Format 190 × 75 mm, 3 par page A4.</p>
+  <form id="fe"><div class="grille"><div class="champ"><label>De la bouteille n°</label><input name="de" type="number" min="1" max="${n}" value="1" required></div>
+  <div class="champ"><label>À la bouteille n°</label><input name="a" type="number" min="1" max="${n}" value="${n}" required></div></div>
   <div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Ouvrir la planche</button></div></form>`);
-  formulaire($('#fe'), async d => { fermerModale(); imprimerEtiquettes(lot, Number(d.n)); });
+  formulaire($('#fe'), async d => {
+    const de = Number(d.de), a = Number(d.a);
+    if (a < de) throw new Error('Le numéro de fin doit être supérieur au numéro de début.');
+    fermerModale(); imprimerEtiquettes(lot, de, a, n);
+  });
 }
-function imprimerEtiquettes(lot, n) {
-  const p = lot.produits, svg = qrSvg(lienQR(lot));
-  const fab = dateFr(lot.date_fabrication), lim = dateFr(lot.date_limite);
-  const allerg = (p.allergenes || []).join(', ');
-  const etq = `<div class="etq"><div class="marque"><img class="logo" src="${URL_PUBLIQUE}logo.webp" alt="JORIM">
-      ${p.photo_url ? `<div class="rond"><img src="${esc(p.photo_url)}" alt=""></div>` : ''}<div class="nom">${esc(p.nom)}</div>${p.contenance ? `<span class="poids">${nb(p.contenance)} ${esc(p.unite_contenance)}</span>` : ''}</div>
-    <div class="infos"><div class="lot">LOT ${esc(lot.numero)}</div>
-      <div class="liste"><b>Fabriqué le :</b> ${fab}<br><b>${lot.type_date === 'DLC' ? 'À consommer jusqu\'au' : 'À consommer de préf. avant'} :</b> ${lim}<br>
-      ${p.ingredients ? `<b>Ingrédients :</b> ${esc(p.ingredients)}<br>` : ''}${allerg ? `<b>Allergènes :</b> ${esc(allerg)}<br>` : ''}
-      ${lot.conservation || p.conservation ? `<span class="cons">${esc(lot.conservation || p.conservation)}</span>` : ''}</div>
-      <div class="contact">📞 ${esc(parametres.whatsapp || '')} · ✉️ ${esc(parametres.email || '')}</div></div>
-    <div class="qr">${svg}<span>Scannez-moi pour<br>vérifier ce produit</span></div></div>`;
+/* Étiquette JORIM (modèle fourni) : seules la zone « Traçabilité par lot » et le QR sont remplis automatiquement */
+function imprimerEtiquettes(lot, de, a, total) {
+  const svg = qrSvg(lienQR(lot)), tot = String(total).padStart(3, '0');
+  const mois = Math.round((new Date(lot.date_limite) - new Date(lot.date_fabrication)) / (30.44 * 864e5));
+  const libDate = lot.type_date === 'DLC' ? 'À consommer jusqu\'au' : 'À consommer de préférence avant le';
+  let html = '';
+  for (let i = de; i <= a; i++) {
+    html += `<div class="etq"><img class="fond" src="${URL_ADMIN}img/etiquette-fond.jpg" alt="">
+      <div class="trace"><div class="l1">Lot N° : ${esc(lot.numero)}</div><div class="l1">Bouteille N° : <span class="rouge">${String(i).padStart(3, '0')}/${tot}</span></div>
+        <div class="ligne"><span class="ico">📅</span><div>Date de fabrication :<br><b>${dateFr(lot.date_fabrication)}</b></div></div>
+        <div class="ligne"><span class="ico">🕒</span><div>${libDate} : <b>${dateFr(lot.date_limite)}</b>${mois > 0 ? ` (${mois} mois)` : ''}</div></div></div>
+      <div class="qr">${svg}</div></div>`;
+  }
   const w = window.open('', '_blank');
   if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
   w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes ${esc(lot.numero)}</title>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
   <style>@page{size:A4;margin:8mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body{margin:0;font-family:Inter,sans-serif;color:#0b1f5c;background:#e9ecf4}
-  .barre{position:sticky;top:0;background:#0b1f5c;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
+  body{margin:0;font-family:"Arial Narrow",Arial,Helvetica,sans-serif;background:#e9ecf4}
+  .barre{position:sticky;top:0;z-index:2;background:#0b1f5c;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:14px}
   .barre button{background:#e5b416;color:#0b1f5c;border:0;border-radius:8px;padding:9px 16px;font-weight:800;cursor:pointer}
-  .planche{width:210mm;margin:12px auto;padding:8mm;background:#fff;display:grid;gap:4mm}
-  .etq{width:190mm;height:52mm;border:.3mm solid #0b1f5c;border-radius:3mm;overflow:hidden;display:flex;break-inside:avoid}
-  .marque{width:50mm;flex:none;background:linear-gradient(160deg,#13307f,#0b1f5c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3mm 2mm;text-align:center}
-  .logo{width:36mm;height:10mm;object-fit:contain}.rond{width:20mm;height:20mm;border-radius:50%;overflow:hidden;border:.8mm solid #e5b416}.rond img{width:100%;height:100%;object-fit:cover}
-  .nom{font-family:Fredoka,sans-serif;font-weight:700;font-size:11pt;text-transform:uppercase;line-height:1}.poids{background:#e5b416;color:#0b1f5c;border-radius:4mm;padding:.4mm 3mm;font-size:8pt;font-weight:800}
-  .infos{flex:1;padding:3.5mm 4mm;display:flex;flex-direction:column;justify-content:center;gap:1.6mm;min-width:0}
-  .lot{align-self:flex-start;background:#0b1f5c;color:#f6d77a;font-weight:800;font-size:12pt;letter-spacing:.5px;border-radius:1.5mm;padding:1mm 3mm}
-  .liste{font-size:7.6pt;line-height:1.45}.cons{color:#5d6886}.contact{font-size:7.2pt;border-top:.2mm dashed #b9c6e6;padding-top:1.2mm}
-  .qr{width:36mm;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2mm;border-left:.2mm dashed #cfd6e8}
-  .qr svg{width:28mm;height:28mm;display:block}.qr span{font-size:6pt;font-weight:800;text-align:center;margin-top:1mm;text-transform:uppercase;line-height:1.2}
+  .planche{width:210mm;margin:12px auto;padding:8mm 10mm;background:#fff;display:grid;gap:5mm}
+  .etq{position:relative;width:190mm;aspect-ratio:1600/631;break-inside:avoid;container-type:inline-size;overflow:hidden;border-radius:1mm}
+  .fond{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .trace{position:absolute;left:77.9%;top:13.6%;width:20.4%;height:31.4%;background:#fdf6e3;border-radius:1.2cqw;padding:.9cqw 1cqw;color:#0b1f5c;display:flex;flex-direction:column;justify-content:space-between}
+  .l1{font-weight:700;font-size:1.42cqw;line-height:1.15;white-space:nowrap}.rouge{color:#c8102e}
+  .ligne{display:flex;gap:.6cqw;align-items:center;font-size:1.05cqw;line-height:1.15}.ligne b{font-weight:700}.ico{font-size:1.7cqw}
+  .qr{position:absolute;left:83%;top:46%;width:10.9%;height:24.9%;background:#fff;display:flex;align-items:center;justify-content:center;border-radius:.6cqw}
+  .qr svg{height:94%;width:auto;display:block}
   @media print{body{background:#fff}.barre{display:none}.planche{margin:0;padding:0;width:auto}}</style></head><body>
-  <div class="barre"><span><b>Lot ${esc(lot.numero)}</b> — ${n} étiquette(s) · cochez « Graphiques d'arrière-plan » à l'impression</span><button onclick="print()">🖨️ Imprimer</button></div>
-  <div class="planche">${etq.repeat(n)}</div></body></html>`);
+  <div class="barre"><span><b>Lot ${esc(lot.numero)}</b> — bouteilles ${String(de).padStart(3, '0')} à ${String(a).padStart(3, '0')} · cochez « Graphiques d'arrière-plan » à l'impression</span><button onclick="print()">🖨️ Imprimer</button></div>
+  <div class="planche">${html}</div></body></html>`);
   w.document.close();
 }
 
@@ -562,7 +544,7 @@ function qrPng(texte, taille) {
 function imprimerQR(url, lot) {
   const w = window.open('', '_blank'); if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
   w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QR ${esc(lot.numero)}</title><style>body{font-family:system-ui,sans-serif;text-align:center;color:#0b1f5c;padding:30px}svg{width:8cm;height:8cm}h1{margin:10px 0 4px}p{margin:4px}</style></head><body>
-    ${qrSvg(url)}<h1>LOT ${esc(lot.numero)}</h1><p>${esc(lot.produits.nom)}</p><p>Scannez pour vérifier votre produit JORIM</p><script>onload=()=>print()<\/script></body></html>`);
+    ${qrSvg(url)}<h1>LOT ${esc(lot.numero)}</h1><p>${esc(lot.nom_produit)}</p><p>Scannez pour vérifier votre produit JORIM</p><script>onload=()=>print()<\/script></body></html>`);
   w.document.close();
 }
 
@@ -573,7 +555,7 @@ async function vueHistorique() {
   const hist = await q(sb.from('historique').select('*').order('id', { ascending: false }).limit(500));
   $('#actions-titre').innerHTML = '<button class="btn btn-clair" id="exp">⬇️ Exporter (CSV)</button>';
   $('#vue').innerHTML = `<div class="carte"><div class="filtres"><input id="h-txt" placeholder="🔎 Lot, produit, utilisateur…">
-    <select id="h-type"><option value="">Toutes les opérations</option><option value="produits">Produits</option><option value="lots">Lots</option><option value="mouvements_stock">Mouvements de stock</option><option value="parametres">Informations publiques / paramètres</option><option value="profils">Utilisateurs</option></select></div>
+    <select id="h-type"><option value="">Toutes les opérations</option><option value="lots">Lots</option><option value="mouvements_stock">Mouvements de stock</option><option value="parametres">Informations publiques / paramètres</option><option value="profils">Utilisateurs</option></select></div>
     <div id="h-table"></div><p class="aide">500 dernières opérations. Cliquez sur une ligne pour voir le détail. L'historique ne peut être ni modifié ni effacé.</p></div>`;
   let filtres = hist;
   const dessiner = () => {
@@ -606,18 +588,18 @@ async function vueRapports() {
     const du = $('#r-du').value, au = $('#r-au').value;
     $('#r-res').innerHTML = '<div class="charge"><i></i></div>';
     const [mvts, lots] = await Promise.all([
-      q(sb.from('mouvements_stock').select('*, lots(numero, unite, produits(nom))').gte('date_mouvement', du).lte('date_mouvement', au).order('date_mouvement')),
-      q(sb.from('lots').select('numero, code_qr, date_fabrication, date_limite, quantite_produite, unite, statut, recette_version, produits(nom, reference)').gte('date_fabrication', du).lte('date_fabrication', au).order('date_fabrication')),
+      q(sb.from('mouvements_stock').select('*, lots(numero, unite, nom_produit)').gte('date_mouvement', du).lte('date_mouvement', au).order('date_mouvement')),
+      q(sb.from('lots').select('numero, code_qr, nom_produit, date_fabrication, date_limite, quantite_produite, unite, statut, recette_version').gte('date_fabrication', du).lte('date_fabrication', au).order('date_fabrication')),
     ]);
     const r = {};
-    mvts.forEach(m => { const nom = m.lots.produits.nom; const x = r[nom] ||= { production: 0, vente: 0, offert: 0, perte: 0, retrait: 0, correction: 0 }; x[m.type] += Number(m.quantite); });
+    mvts.forEach(m => { const nom = m.lots.nom_produit; const x = r[nom] ||= { production: 0, vente: 0, offert: 0, perte: 0, retrait: 0, correction: 0 }; x[m.type] += Number(m.quantite); });
     $('#r-res').innerHTML = `<h2 style="margin-top:8px">Du ${dateFr(du)} au ${dateFr(au)}</h2>
       <p style="color:var(--doux)">${lots.length} lot(s) fabriqué(s) · ${mvts.length} mouvement(s)</p>
       <div class="table-wrap"><table><tr><th>Produit</th><th class="num">Produit</th><th class="num">Vendu</th><th class="num">Offert</th><th class="num">Perdu</th><th class="num">Retiré</th><th class="num">Corrections</th></tr>
       ${Object.entries(r).map(([n, x]) => `<tr><td><b>${esc(n)}</b></td><td class="num">${nb(x.production)}</td><td class="num">${nb(x.vente)}</td><td class="num">${nb(x.offert)}</td><td class="num">${nb(x.perte)}</td><td class="num">${nb(x.retrait)}</td><td class="num">${nb(x.correction)}</td></tr>`).join('') || '<tr><td colspan="7" class="vide">Aucun mouvement sur la période.</td></tr>'}</table></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-clair" id="x-lots">⬇️ Lots fabriqués (CSV)</button><button class="btn btn-clair" id="x-mvts">⬇️ Mouvements (CSV)</button></div>`;
-    $('#x-lots').onclick = () => exportCSV(`lots-${du}-${au}.csv`, lots, [['numero', 'Lot'], [l => l.produits.nom, 'Produit'], [l => l.produits.reference, 'Référence'], ['date_fabrication', 'Fabrication'], ['date_limite', 'Date limite'], ['quantite_produite', 'Quantité produite'], ['unite', 'Unité'], ['recette_version', 'Recette'], ['statut', 'Statut'], [l => lienQR(l), 'Lien du QR']]);
-    $('#x-mvts').onclick = () => exportCSV(`mouvements-${du}-${au}.csv`, mvts, [['date_mouvement', 'Date'], [m => m.lots.numero, 'Lot'], [m => m.lots.produits.nom, 'Produit'], [m => TYPES_MVT[m.type], 'Type'], ['quantite', 'Quantité'], [m => m.lots.unite, 'Unité'], ['commentaire', 'Commentaire']]);
+    $('#x-lots').onclick = () => exportCSV(`lots-${du}-${au}.csv`, lots, [['numero', 'Lot'], ['nom_produit', 'Produit'], ['date_fabrication', 'Fabrication'], ['date_limite', 'Date limite'], ['quantite_produite', 'Quantité produite'], ['unite', 'Unité'], ['recette_version', 'Recette'], ['statut', 'Statut'], [l => lienQR(l), 'Lien du QR']]);
+    $('#x-mvts').onclick = () => exportCSV(`mouvements-${du}-${au}.csv`, mvts, [['date_mouvement', 'Date'], [m => m.lots.numero, 'Lot'], [m => m.lots.nom_produit, 'Produit'], [m => TYPES_MVT[m.type], 'Type'], ['quantite', 'Quantité'], [m => m.lots.unite, 'Unité'], ['commentaire', 'Commentaire']]);
   };
   $('#r-ok').onclick = calculer; calculer();
 }
