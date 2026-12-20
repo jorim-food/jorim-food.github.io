@@ -8,7 +8,8 @@
 
 const SUPABASE_URL = 'https://kpxqvfnjmeskijnqxkfl.supabase.co';
 const CLE_PUBLIQUE = 'sb_publishable_lQD8QzOucWeiNaTQAfxb3g_CAxTNsbV';                  // clé publique (prévue pour être visible)
-const URL_PUBLIQUE = 'https://jorim-food.github.io/';      // adresse du QR permanent — ne jamais changer
+const URL_PUBLIQUE = 'https://jorim-food.github.io/';      // site public — ne jamais changer (les QR imprimés en dépendent)
+const lienQR = lot => URL_PUBLIQUE + '?q=' + lot.code_qr;   // QR unique du lot (lot de 1 = bouteille unique)
 const URL_ADMIN = URL_PUBLIQUE + 'admin/';
 
 // Jetons d'invitation / de réinitialisation présents dans l'adresse ?
@@ -170,7 +171,6 @@ const PAGES = [
   ['produits', '🥨', 'Produits', () => true, vueProduits],
   ['lots', '🏷️', 'Lots', () => true, vueLots],
   ['stocks', '📦', 'Stocks', () => true, vueStocks],
-  ['qr', '🔳', 'QR permanent', () => peut.admin(), vueQR],
   ['historique', '🕘', 'Historique', () => true, vueHistorique],
   ['rapports', '📑', 'Rapports', () => true, vueRapports],
   ['utilisateurs', '👥', 'Utilisateurs', () => peut.admin(), vueUtilisateurs],
@@ -309,7 +309,7 @@ async function vueLots(id) {
     const l = stocks.filter(x => (!t || x.numero.replace(/[^A-Z0-9]/g, '').includes(t)) && (!pr || x.produit_id == pr)
       && (!st || (st === 'proche' ? joursAvant(x.date_limite) <= alerte : x.statut === st)));
     $('#t-lots').innerHTML = `<tr><th>N° de lot</th><th>Produit</th><th>Fabriqué le</th><th>Date limite</th><th class="num">Produit</th><th class="num">Disponible</th><th>Statut</th></tr>` +
-      (l.map(x => `<tr class="clic" data-lot="${x.lot_id}"><td class="code">${esc(x.numero)}</td><td>${esc(x.produit)}</td><td>${dateFr(x.date_fabrication)}</td><td>${dateFr(x.date_limite)}${pastilleDate(x)}</td><td class="num">${nb(x.produit_qte)}</td><td class="num"><b>${nb(x.disponible)}</b> <small>${esc(x.unite)}</small></td><td>${pastilleStatut(x.statut)}</td></tr>`).join('')
+      (l.map(x => `<tr class="clic" data-lot="${x.lot_id}"><td class="code">${esc(x.numero)}${Number(x.produit_qte) === 1 ? ' <span class="pastille p-inactif">unité</span>' : ''}</td><td>${esc(x.produit)}</td><td>${dateFr(x.date_fabrication)}</td><td>${dateFr(x.date_limite)}${pastilleDate(x)}</td><td class="num">${nb(x.produit_qte)}</td><td class="num"><b>${nb(x.disponible)}</b> <small>${esc(x.unite)}</small></td><td>${pastilleStatut(x.statut)}</td></tr>`).join('')
         || '<tr><td colspan="7" class="vide">Aucun lot.</td></tr>');
     $$('#t-lots tr[data-lot]').forEach(tr => tr.onclick = () => location.hash = '#/lots/' + tr.dataset.lot);
   };
@@ -327,10 +327,10 @@ function formNouveauLot() {
     <div class="champ large"><label>Produit *</label><select name="produit_id" required>${actifs.map(p => `<option value="${p.id}">${esc(p.nom)} (${esc(p.reference)})</option>`).join('')}</select></div>
     <div class="champ"><label>Date de fabrication *</label><input name="date_fabrication" type="date" required value="${aujourdhui()}" max="${aujourdhui()}"></div>
     <div class="champ"><label>Date limite *</label><input name="date_limite" type="date" required><div class="aide" id="aide-date"></div></div>
-    <div class="champ"><label>Quantité produite *</label><input name="quantite_produite" type="number" min="0.01" step="any" required placeholder="30"></div>
+    <div class="champ"><label>Quantité produite *</label><input name="quantite_produite" type="number" min="0.01" step="any" required placeholder="30"><div class="aide">Bouteille unique : saisissez 1 (elle aura son propre QR code).</div></div>
     <div class="champ"><label>Unité</label><input name="unite" value="sachet" list="unites" required><datalist id="unites"><option>sachet</option><option>bouteille</option><option>pot</option><option>carton</option><option>kg</option><option>unité</option></datalist></div>
     <div class="champ"><label>Recette / version</label><input name="recette_version" placeholder="ex. Recette v2"></div>
-    <div class="champ"><label>Numéro attribué</label><input id="apercu" disabled><div class="aide">Attribué automatiquement à l'enregistrement.</div></div>
+    <div class="champ"><label>Numéro attribué</label><input id="apercu" disabled><div class="aide">Numéro et QR code unique attribués automatiquement.</div></div>
     <div class="champ large"><label>Conditions de conservation (si différentes du produit)</label><textarea name="conservation" id="cons"></textarea></div>
     <div class="champ large"><label>Informations complémentaires <small>(visibles par les clients)</small></label><textarea name="infos_publiques"></textarea></div>
     <div class="champ large"><label>Observations internes <small>(jamais visibles par les clients)</small></label><textarea name="observations"></textarea></div>
@@ -363,7 +363,7 @@ async function vueLot(id) {
   ]);
   const p = lot.produits;
   $('#titre').textContent = 'Lot ' + lot.numero;
-  const act = [`<a class="btn btn-clair" href="${URL_PUBLIQUE}?lot=${encodeURIComponent(lot.numero)}" target="_blank" rel="noopener">👁️ Vue client</a>`,
+  const act = [`<a class="btn btn-clair" href="${lienQR(lot)}" target="_blank" rel="noopener">👁️ Vue client</a>`,
     `<button class="btn btn-clair" id="b-etq">🖨️ Étiquettes</button>`];
   if (peut.mouvements().length && lot.statut !== 'retire') act.push('<button class="btn btn-or" id="b-mvt">+ Mouvement de stock</button>');
   $('#actions-titre').innerHTML = act.join('');
@@ -396,11 +396,24 @@ async function vueLot(id) {
     <div class="kpi danger"><b>${nb(stock.retire)}</b><span>Retiré du marché</span></div>
     ${Number(stock.corrige) ? `<div class="kpi"><b>${nb(stock.corrige)}</b><span>Corrections</span></div>` : ''}
   </div>
+  <div class="carte"><div class="qr-zone">
+    <div class="qr-cadre" style="width:190px">${qrSvg(lienQR(lot))}</div>
+    <div style="flex:1;min-width:240px">
+      <h2>QR code ${Number(lot.quantite_produite) === 1 ? 'de la bouteille' : 'du lot'}</h2>
+      <p style="color:var(--doux);line-height:1.5;margin-top:0">${Number(lot.quantite_produite) === 1 ? 'Bouteille unique : ce QR code lui est propre.' : `Ce QR code est <b>unique à ce lot</b> : il est le même sur les ${nb(lot.quantite_produite)} ${esc(lot.unite)}(s) du lot.`} Scanné par un client, il ouvre directement la fiche de ce lot. Il ne change jamais.</p>
+      <div style="display:flex;gap:8px;margin-bottom:12px"><div class="qr-url" style="flex:1">${lienQR(lot)}</div><button class="btn btn-clair" id="copier">📋 Copier</button></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-or" id="png">⬇️ PNG haute résolution</button><button class="btn btn-marine" id="svg">⬇️ SVG</button><button class="btn btn-clair" id="imp">🖨️ Imprimer le QR</button></div>
+    </div></div></div>
   <div class="carte"><h2>Mouvements de stock</h2><div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Quantité</th><th>Commentaire</th><th>Enregistré le</th></tr>
     ${mvts.map(m => `<tr><td>${dateFr(m.date_mouvement)}</td><td>${esc(TYPES_MVT[m.type])}</td><td class="num"><b>${m.type === 'production' || (m.type === 'correction' && m.quantite > 0) ? '+' : m.type === 'correction' ? '' : '−'}${nb(m.quantite)}</b></td><td>${esc(m.commentaire || '')}</td><td style="white-space:nowrap">${dateHeure(m.cree_le)}</td></tr>`).join('')}
   </table></div></div>`;
   if ($('#b-mvt')) $('#b-mvt').onclick = () => formMouvement(lot, stock);
   $('#b-etq').onclick = () => formEtiquettes(lot);
+  const url = lienQR(lot), nomF = 'QR-' + lot.numero;
+  $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Lien copié.'); } catch (e) { toast(url); } };
+  $('#png').onclick = async () => telecharger(nomF + '.png', await qrPng(url, 2000));
+  $('#svg').onclick = () => telecharger(nomF + '.svg', qrSvg(url), 'image/svg+xml');
+  $('#imp').onclick = () => imprimerQR(url, lot);
   if ($('#b-modif')) $('#b-modif').onclick = () => formModifLot(lot);
   $$('[data-s]').forEach(b => b.onclick = () => formStatut(lot, b.dataset.s));
 }
@@ -465,13 +478,13 @@ function formMouvement(lot, stock, apres) {
 /* ---------- Étiquettes : QR permanent + numéro de lot (jamais de numéro par emballage) ---------- */
 function formEtiquettes(lot) {
   ouvrirModale(`<h2>Étiquettes du lot ${esc(lot.numero)}</h2>
-  <p class="aide" style="margin-top:-8px">Toutes les étiquettes portent le <b>QR permanent JORIM</b> et le <b>même numéro de lot</b>. Format 190 × 52 mm, 5 par page A4.</p>
+  <p class="aide" style="margin-top:-8px">Toutes les étiquettes de ce lot portent <b>le QR code unique du lot</b> et son numéro. Format 190 × 52 mm, 5 par page A4.</p>
   <form id="fe"><div class="champ"><label>Nombre d'étiquettes</label><input name="n" type="number" min="1" max="500" value="${Math.min(Math.ceil(lot.quantite_produite), 500)}" required></div>
   <div class="pied-modale"><button type="button" class="btn btn-clair" onclick="fermerModale()">Annuler</button><button class="btn btn-or" type="submit">Ouvrir la planche</button></div></form>`);
   formulaire($('#fe'), async d => { fermerModale(); imprimerEtiquettes(lot, Number(d.n)); });
 }
 function imprimerEtiquettes(lot, n) {
-  const p = lot.produits, svg = qrSvg(URL_PUBLIQUE);
+  const p = lot.produits, svg = qrSvg(lienQR(lot));
   const fab = dateFr(lot.date_fabrication), lim = dateFr(lot.date_limite);
   const allerg = (p.allergenes || []).join(', ');
   const etq = `<div class="etq"><div class="marque"><img class="logo" src="${URL_PUBLIQUE}logo.webp" alt="JORIM">
@@ -481,7 +494,7 @@ function imprimerEtiquettes(lot, n) {
       ${p.ingredients ? `<b>Ingrédients :</b> ${esc(p.ingredients)}<br>` : ''}${allerg ? `<b>Allergènes :</b> ${esc(allerg)}<br>` : ''}
       ${lot.conservation || p.conservation ? `<span class="cons">${esc(lot.conservation || p.conservation)}</span>` : ''}</div>
       <div class="contact">📞 ${esc(parametres.whatsapp || '')} · ✉️ ${esc(parametres.email || '')}</div></div>
-    <div class="qr">${svg}<span>Scannez et saisissez<br>votre n° de lot</span></div></div>`;
+    <div class="qr">${svg}<span>Scannez-moi pour<br>vérifier ce produit</span></div></div>`;
   const w = window.open('', '_blank');
   if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
   w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Étiquettes ${esc(lot.numero)}</title>
@@ -546,31 +559,11 @@ function qrPng(texte, taille) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) g.fillRect((c + m) * k, (r + m) * k, k, k);
   return new Promise(res => cv.toBlob(res, 'image/png'));
 }
-async function vueQR() {
-  const svg = qrSvg(URL_PUBLIQUE);
-  $('#vue').innerHTML = `<div class="carte"><div class="qr-zone">
-    <div class="qr-cadre">${svg}</div>
-    <div style="flex:1;min-width:240px">
-      <h2>QR code permanent JORIM</h2>
-      <p style="color:var(--doux);line-height:1.5">Ce QR code est <b>le même pour tous les emballages, tous les produits et tous les lots</b>. Il ouvre la page JORIM Trace, où le client saisit le numéro de lot imprimé sur son emballage. Il ne change jamais : vous pouvez l'imprimer une fois pour toutes.</p>
-      <label>Adresse officielle</label>
-      <div style="display:flex;gap:8px;margin-bottom:16px"><div class="qr-url" style="flex:1">${URL_PUBLIQUE}</div><button class="btn btn-clair" id="copier">📋 Copier</button></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-or" id="png">⬇️ PNG haute résolution</button>
-        <button class="btn btn-marine" id="svg">⬇️ SVG (vectoriel)</button>
-        <button class="btn btn-clair" id="imp">🖨️ Imprimer</button>
-      </div>
-      <p class="aide" style="margin-top:12px">Conseil : imprimez-le à 2 × 2 cm minimum, en foncé sur fond clair.</p>
-    </div></div></div>`;
-  $('#copier').onclick = async () => { try { await navigator.clipboard.writeText(URL_PUBLIQUE); toast('Adresse copiée.'); } catch (e) { toast(URL_PUBLIQUE); } };
-  $('#png').onclick = async () => telecharger('QR-JORIM-Trace.png', await qrPng(URL_PUBLIQUE, 2000));
-  $('#svg').onclick = () => telecharger('QR-JORIM-Trace.svg', svg, 'image/svg+xml');
-  $('#imp').onclick = () => {
-    const w = window.open('', '_blank'); if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
-    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QR JORIM Trace</title><style>body{font-family:system-ui,sans-serif;text-align:center;color:#0b1f5c;padding:30px}svg{width:9cm;height:9cm}h1{margin:10px 0 4px}p{margin:4px}</style></head><body>
-      ${svg}<h1>JORIM Trace</h1><p>Scannez puis saisissez le numéro de lot de votre emballage</p><p><b>${URL_PUBLIQUE}</b></p><script>onload=()=>print()<\/script></body></html>`);
-    w.document.close();
-  };
+function imprimerQR(url, lot) {
+  const w = window.open('', '_blank'); if (!w) return toast('Autorisez les fenêtres pop-up pour imprimer.', true);
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>QR ${esc(lot.numero)}</title><style>body{font-family:system-ui,sans-serif;text-align:center;color:#0b1f5c;padding:30px}svg{width:8cm;height:8cm}h1{margin:10px 0 4px}p{margin:4px}</style></head><body>
+    ${qrSvg(url)}<h1>LOT ${esc(lot.numero)}</h1><p>${esc(lot.produits.nom)}</p><p>Scannez pour vérifier votre produit JORIM</p><script>onload=()=>print()<\/script></body></html>`);
+  w.document.close();
 }
 
 /* =====================================================================
@@ -614,7 +607,7 @@ async function vueRapports() {
     $('#r-res').innerHTML = '<div class="charge"><i></i></div>';
     const [mvts, lots] = await Promise.all([
       q(sb.from('mouvements_stock').select('*, lots(numero, unite, produits(nom))').gte('date_mouvement', du).lte('date_mouvement', au).order('date_mouvement')),
-      q(sb.from('lots').select('numero, date_fabrication, date_limite, quantite_produite, unite, statut, recette_version, produits(nom, reference)').gte('date_fabrication', du).lte('date_fabrication', au).order('date_fabrication')),
+      q(sb.from('lots').select('numero, code_qr, date_fabrication, date_limite, quantite_produite, unite, statut, recette_version, produits(nom, reference)').gte('date_fabrication', du).lte('date_fabrication', au).order('date_fabrication')),
     ]);
     const r = {};
     mvts.forEach(m => { const nom = m.lots.produits.nom; const x = r[nom] ||= { production: 0, vente: 0, offert: 0, perte: 0, retrait: 0, correction: 0 }; x[m.type] += Number(m.quantite); });
@@ -623,7 +616,7 @@ async function vueRapports() {
       <div class="table-wrap"><table><tr><th>Produit</th><th class="num">Produit</th><th class="num">Vendu</th><th class="num">Offert</th><th class="num">Perdu</th><th class="num">Retiré</th><th class="num">Corrections</th></tr>
       ${Object.entries(r).map(([n, x]) => `<tr><td><b>${esc(n)}</b></td><td class="num">${nb(x.production)}</td><td class="num">${nb(x.vente)}</td><td class="num">${nb(x.offert)}</td><td class="num">${nb(x.perte)}</td><td class="num">${nb(x.retrait)}</td><td class="num">${nb(x.correction)}</td></tr>`).join('') || '<tr><td colspan="7" class="vide">Aucun mouvement sur la période.</td></tr>'}</table></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-clair" id="x-lots">⬇️ Lots fabriqués (CSV)</button><button class="btn btn-clair" id="x-mvts">⬇️ Mouvements (CSV)</button></div>`;
-    $('#x-lots').onclick = () => exportCSV(`lots-${du}-${au}.csv`, lots, [['numero', 'Lot'], [l => l.produits.nom, 'Produit'], [l => l.produits.reference, 'Référence'], ['date_fabrication', 'Fabrication'], ['date_limite', 'Date limite'], ['quantite_produite', 'Quantité produite'], ['unite', 'Unité'], ['recette_version', 'Recette'], ['statut', 'Statut']]);
+    $('#x-lots').onclick = () => exportCSV(`lots-${du}-${au}.csv`, lots, [['numero', 'Lot'], [l => l.produits.nom, 'Produit'], [l => l.produits.reference, 'Référence'], ['date_fabrication', 'Fabrication'], ['date_limite', 'Date limite'], ['quantite_produite', 'Quantité produite'], ['unite', 'Unité'], ['recette_version', 'Recette'], ['statut', 'Statut'], [l => lienQR(l), 'Lien du QR']]);
     $('#x-mvts').onclick = () => exportCSV(`mouvements-${du}-${au}.csv`, mvts, [['date_mouvement', 'Date'], [m => m.lots.numero, 'Lot'], [m => m.lots.produits.nom, 'Produit'], [m => TYPES_MVT[m.type], 'Type'], ['quantite', 'Quantité'], [m => m.lots.unite, 'Unité'], ['commentaire', 'Commentaire']]);
   };
   $('#r-ok').onclick = calculer; calculer();

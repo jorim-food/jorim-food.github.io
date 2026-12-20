@@ -2,7 +2,7 @@
 insert into public.parametres (cle, valeur, libelle) values
   ('nom_entreprise', 'JORIM', 'Nom de l''entreprise'),
   ('slogan', 'Chaque produit a une origine, chaque lot a une histoire.', 'Slogan de la page publique'),
-  ('presentation', 'Saisissez le numéro de lot imprimé sur votre emballage pour vérifier l''authenticité de votre produit et consulter ses informations de fabrication.', 'Présentation de la page publique'),
+  ('presentation', 'Scannez le QR code imprimé sur l''étiquette de votre produit pour vérifier son authenticité et consulter ses informations de fabrication.', 'Présentation de la page publique'),
   ('whatsapp', '+229 01 95 63 18 80', 'Numéro WhatsApp'),
   ('email', 'pkalifa27@gmail.com', 'E-mail de contact'),
   ('prefixe_lot', 'JOR', 'Préfixe des numéros de lot'),

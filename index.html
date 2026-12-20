@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JORIM Trace — Vérifiez votre produit</title>
-<meta name="description" content="JORIM Trace : saisissez le numéro de lot de votre emballage pour vérifier votre produit JORIM.">
+<meta name="description" content="JORIM Trace : scannez le QR code de votre produit JORIM pour vérifier son authenticité.">
 <meta name="theme-color" content="#0b1f5c">
 <link rel="icon" href="logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,6 +41,14 @@
   button.verifier[disabled]{opacity:.7}
   .aide{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:12px;border-radius:12px;background:#f4f1e6;font-size:13px;color:#5b5440;line-height:1.45}
   .aide b{color:var(--marine)}
+  .scanner{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;margin-bottom:14px}
+  .scanner video{width:100%;height:100%;object-fit:cover;display:block}
+  .viseur{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .viseur i{width:64%;aspect-ratio:1/1;border:4px solid var(--or);border-radius:20px;box-shadow:0 0 0 999px rgba(11,31,92,.35)}
+  .arreter{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);color:var(--marine);border:0;border-radius:20px;padding:9px 16px;font-weight:700;cursor:pointer}
+  button.verifier{width:100%}
+  .photo-btn{display:block;text-align:center;margin-top:12px;padding:13px;border:2px dashed #d5dae6;border-radius:14px;color:var(--marine);font-weight:600;font-size:14.5px;cursor:pointer}
+  .autre{display:block;width:100%;margin-top:14px;background:#fff;border:2px solid var(--marine);color:var(--marine);border-radius:14px;padding:14px;font:700 15px Inter,sans-serif;cursor:pointer}
   /* Résultat */
   #resultat{margin-top:18px}
   .bandeau{display:flex;gap:12px;align-items:center;border-radius:14px;padding:14px 16px;color:#fff;font-weight:600;line-height:1.35}
@@ -73,7 +81,7 @@
   @keyframes t{to{transform:rotate(360deg)}}
   footer{text-align:center;font-size:12px;color:var(--doux);padding:18px 16px 26px}
   footer b{color:var(--marine)}
-  @media (min-width:600px){ .champ{flex-direction:row} button.verifier{white-space:nowrap;padding:17px 22px} h1{font-size:36px} }
+  @media (min-width:600px){ h1{font-size:36px} }
 </style>
 </head>
 <body>
@@ -85,24 +93,27 @@
 </header>
 
 <main>
-  <form class="carte" id="form" autocomplete="off">
-    <p class="intro" id="presentation">Saisissez le numéro de lot imprimé sur votre emballage pour vérifier l'authenticité de votre produit et consulter ses informations de fabrication.</p>
-    <label for="numero">Numéro de lot</label>
-    <div class="champ">
-      <input id="numero" name="numero" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="JOR-20261228-001" required>
-      <button class="verifier" type="submit" id="btn">Vérifier mon produit</button>
+  <div class="carte" id="zone-scan">
+    <p class="intro" id="presentation">Scannez le QR code imprimé sur l'étiquette de votre produit pour vérifier son authenticité et consulter ses informations de fabrication.</p>
+    <div class="scanner" id="scanner" hidden>
+      <video id="video" playsinline muted></video>
+      <div class="viseur"><i></i></div>
+      <button type="button" class="arreter" id="arreter">Fermer la caméra</button>
     </div>
-    <div class="aide"><span>🔎</span><span>Le numéro de lot se trouve sur l'étiquette de l'emballage, près de la date. Exemple : <b>JOR-20261228-001</b>.</span></div>
-  </form>
+    <button class="verifier" type="button" id="btn-scan">📷 Scanner le QR code</button>
+    <label class="photo-btn">🖼️ Choisir une photo du QR code<input type="file" accept="image/*" id="photo-qr" hidden></label>
+    <div class="aide"><span>💡</span><span>Vous pouvez aussi simplement viser le QR code avec l'appareil photo de votre téléphone : la fiche s'ouvre directement.</span></div>
+  </div>
 
   <section id="resultat" aria-live="polite"></section>
 </main>
 
 <footer>© <span id="annee"></span> <b>JORIM</b> · Traçabilité des produits</footer>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
 /* JORIM Trace — page publique.
-   Seule la fonction publique verifier_lot est appelée : elle ne renvoie que les informations destinées aux clients. */
+   Seule la fonction publique verifier_qr est appelée : elle ne renvoie que les informations destinées aux clients. */
 var SUPABASE_URL = 'https://kpxqvfnjmeskijnqxkfl.supabase.co';
 var CLE_PUBLIQUE = 'sb_publishable_lQD8QzOucWeiNaTQAfxb3g_CAxTNsbV'; // clé publique (prévue pour être visible)
 
@@ -142,9 +153,9 @@ rpc('infos_publiques').then(function (p) {
 function afficher(d, saisie) {
   var R = $('resultat');
   if (!d.trouve) {
-    R.innerHTML = '<div class="bandeau b-neutre"><span class="ico">❓</span><div>Numéro introuvable<small>Nous ne trouvons pas le lot « ' + esc(saisie) + ' ». Vérifiez la saisie (lettres, chiffres et tirets).</small></div></div>' +
-      '<div class="fiche"><p class="vide">Le numéro est bien celui imprimé sur votre emballage ?<br>Contactez-nous : nous vérifierons pour vous.</p>' +
-      boutonsContact('Bonjour JORIM, je ne trouve pas le numéro de lot « ' + saisie + ' » sur JORIM Trace.', 'Numéro de lot introuvable') + '</div>';
+    R.innerHTML = '<div class="bandeau b-retire"><span class="ico">❓</span><div>QR code non reconnu<small>Ce QR code ne correspond à aucun produit JORIM enregistré. Méfiez-vous des contrefaçons.</small></div></div>' +
+      '<div class="fiche"><p class="vide">Contactez-nous en indiquant où vous avez acheté ce produit : nous vérifierons pour vous.</p>' +
+      boutonsContact('Bonjour JORIM, le QR code de mon produit n\'est pas reconnu par JORIM Trace (code : ' + saisie + ').', 'QR code non reconnu') + '</div>' + AUTRE;
     return;
   }
   var p = d.produit || {};
@@ -156,7 +167,7 @@ function afficher(d, saisie) {
   } else if (d.depasse) {
     bandeau = '<div class="bandeau b-alerte"><span class="ico">⏰</span><div>Produit authentique JORIM — date dépassée<small>La date ' + (d.type_date === 'DLC' ? 'limite de consommation' : 'de durabilité minimale') + ' était le ' + dateFr(d.date_limite, true) + '.</small></div></div>';
   } else {
-    bandeau = '<div class="bandeau b-ok"><span class="ico">✅</span><div>Produit authentique JORIM<small>Ce lot est reconnu et valide.</small></div></div>';
+    bandeau = '<div class="bandeau b-ok"><span class="ico">✅</span><div>Produit authentique JORIM<small>' + (d.unitaire ? 'Cette bouteille est reconnue et valide.' : 'Ce lot est reconnu et valide.') + '</small></div></div>';
   }
   var contenance = p.contenance ? (String(p.contenance).replace('.', ',') + ' ' + (p.unite || '')) : '';
   var allerg = (p.allergenes || []).length ? '<div class="allergenes">' + p.allergenes.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('') + '</div>' : '';
@@ -179,28 +190,105 @@ function afficher(d, saisie) {
         (d.infos ? '<div class="large"><dt>Informations complémentaires</dt><dd>' + esc(d.infos) + '</dd></div>' : '') +
       '</dl>' +
       boutonsContact(msg, 'Question sur le lot ' + d.numero) +
-    '</article>';
+    '</article>' + AUTRE;
 }
 
-function verifier(numero) {
-  numero = String(numero || '').trim().toUpperCase();
-  if (!numero) return;
-  $('btn').disabled = true;
+var AUTRE = '<button class="autre" type="button" onclick="nouveauScan()">📷 Scanner un autre produit</button>';
+
+/* Affiche la fiche correspondant au code QR (paramètre ?q=) */
+function verifier(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!code) return;
+  $('zone-scan').hidden = true;
   $('resultat').innerHTML = '<div class="charge"><i></i></div>';
-  rpc('verifier_lot', { p_numero: numero }).then(function (d) {
-    afficher(d, numero);
-    history.replaceState(null, '', '?lot=' + encodeURIComponent(numero));
-    $('resultat').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  rpc('verifier_qr', { p_code: code }).then(function (d) {
+    afficher(d, code);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }).catch(function () {
-    $('resultat').innerHTML = '<div class="bandeau b-neutre"><span class="ico">📶</span><div>Connexion impossible<small>Vérifiez votre connexion Internet puis réessayez.</small></div></div>';
-  }).then(function () { $('btn').disabled = false; });
+    $('resultat').innerHTML = '<div class="bandeau b-neutre"><span class="ico">📶</span><div>Connexion impossible<small>Vérifiez votre connexion Internet puis réessayez.</small></div></div>' + AUTRE;
+  });
+}
+function nouveauScan() {
+  history.pushState(null, '', location.pathname);
+  $('resultat').innerHTML = ''; $('zone-scan').hidden = false; demarrerCamera();
 }
 
-$('form').addEventListener('submit', function (e) { e.preventDefault(); $('numero').blur(); verifier($('numero').value); });
+/* Lit le contenu d'un QR : seuls les QR JORIM Trace (…?q=CODE) sont acceptés */
+function codeDepuisQR(texte) {
+  try {
+    var u = new URL(texte);
+    if (/jorim-food\.github\.io$/.test(u.hostname) && u.searchParams.get('q')) return u.searchParams.get('q');
+  } catch (e) {}
+  return null;
+}
+function traiterQR(texte) {
+  var code = codeDepuisQR(texte);
+  arreterCamera();
+  if (navigator.vibrate) navigator.vibrate(80);
+  if (!code) {
+    $('zone-scan').hidden = true;
+    $('resultat').innerHTML = '<div class="bandeau b-alerte"><span class="ico">🔍</span><div>Ce n\'est pas un QR code JORIM<small>Scannez le QR code imprimé sur l\'étiquette JORIM de votre produit.</small></div></div>' + AUTRE;
+    return;
+  }
+  history.pushState(null, '', '?q=' + encodeURIComponent(code));
+  verifier(code);
+}
 
-// Lien direct : /?lot=JOR-20261228-001
-var initial = new URLSearchParams(location.search).get('lot');
-if (initial) { $('numero').value = initial; verifier(initial); }
+/* Scanner par la caméra (jsQR) */
+var flux = null, boucle = null, toile = document.createElement('canvas'), ctx2 = toile.getContext('2d', { willReadFrequently: true });
+function demarrerCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $('btn-scan').hidden = true; return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+    flux = s; var v = $('video'); v.srcObject = s; v.play();
+    $('scanner').hidden = false; $('btn-scan').hidden = true;
+    var lire = function () {
+      if (!flux) return;
+      if (v.readyState === v.HAVE_ENOUGH_DATA) {
+        var w = 640, h = Math.round(640 * v.videoHeight / v.videoWidth) || 640;
+        toile.width = w; toile.height = h; ctx2.drawImage(v, 0, 0, w, h);
+        var r = jsQR(ctx2.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+        if (r && r.data) return traiterQR(r.data);
+      }
+      boucle = requestAnimationFrame(lire);
+    };
+    lire();
+  }).catch(function () {
+    $('btn-scan').hidden = false;
+    $('resultat').innerHTML = '<div class="bandeau b-neutre"><span class="ico">📷</span><div>Caméra non disponible<small>Autorisez l\'accès à la caméra, ou choisissez une photo du QR code, ou utilisez directement l\'appareil photo du téléphone.</small></div></div>';
+  });
+}
+function arreterCamera() {
+  if (boucle) cancelAnimationFrame(boucle);
+  if (flux) flux.getTracks().forEach(function (t) { t.stop(); });
+  flux = null; $('scanner').hidden = true; $('btn-scan').hidden = false;
+}
+$('btn-scan').onclick = function () { $('resultat').innerHTML = ''; demarrerCamera(); };
+$('arreter').onclick = arreterCamera;
+
+/* Lecture depuis une photo */
+$('photo-qr').onchange = function () {
+  var f = this.files[0]; if (!f) return;
+  var img = new Image();
+  img.onload = function () {
+    var m = Math.min(1, 1200 / Math.max(img.width, img.height));
+    toile.width = Math.round(img.width * m); toile.height = Math.round(img.height * m);
+    ctx2.drawImage(img, 0, 0, toile.width, toile.height);
+    var r = jsQR(ctx2.getImageData(0, 0, toile.width, toile.height).data, toile.width, toile.height);
+    URL.revokeObjectURL(img.src);
+    if (r && r.data) traiterQR(r.data);
+    else $('resultat').innerHTML = '<div class="bandeau b-neutre"><span class="ico">🔍</span><div>Aucun QR code détecté<small>Prenez une photo nette du QR code, bien éclairée et en entier.</small></div></div>';
+  };
+  img.src = URL.createObjectURL(f); this.value = '';
+};
+
+window.addEventListener('popstate', function () {
+  var c = new URLSearchParams(location.search).get('q');
+  if (c) verifier(c); else { $('resultat').innerHTML = ''; $('zone-scan').hidden = false; }
+});
+
+// Ouverture directe par l'appareil photo du téléphone : /?q=CODE
+var initial = new URLSearchParams(location.search).get('q');
+if (initial) verifier(initial);
 </script>
 </body>
 </html>
