@@ -663,13 +663,20 @@ async function vueRapports() {
 async function vueUtilisateurs() {
   const profils = await q(sb.from('profils').select('*').order('cree_le'));
   $('#vue').innerHTML = `<div class="carte" style="background:#fffaf0"><b>Ajouter une personne :</b> envoyez-lui l'adresse <span class="code">${URL_ADMIN}</span>. Elle clique sur « Demander un accès » et crée son compte. Son compte apparaît ensuite ici : choisissez son rôle et activez-le.</div>
-  <div class="carte"><div class="table-wrap"><table><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Accès</th><th>Créé le</th></tr>
+  <div class="carte"><div class="table-wrap"><table><tr><th>Nom</th><th>E-mail</th><th>Rôle</th><th>Accès</th><th>Créé le</th><th></th></tr>
   ${profils.map(p => `<tr><td><b>${esc(p.nom)}</b></td><td>${esc(p.email)}</td>
     <td><select data-role="${p.id}" ${p.id === moi.id ? 'disabled' : ''}>${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
     <td>${p.id === moi.id ? '<span class="pastille p-actif">Vous</span>' : `<button class="btn ${p.actif ? 'btn-clair' : 'btn-vert'}" data-actif="${p.id}" style="padding:7px 10px">${p.actif ? 'Désactiver' : 'Activer'}</button>`} ${p.actif ? '' : '<span class="pastille p-inactif">En attente</span>'}</td>
-    <td>${dateFr(p.cree_le)}</td></tr>`).join('')}</table></div></div>`;
+    <td>${dateFr(p.cree_le)}</td>
+    <td>${p.id === moi.id ? '' : `<button class="btn" data-suppr="${p.id}" style="padding:7px 10px;background:#b42318;color:#fff">🗑️ Supprimer</button>`}</td></tr>`).join('')}</table></div></div>`;
   $$('[data-role]').forEach(s => s.onchange = async () => { try { await q(sb.from('profils').update({ role: s.value }).eq('id', s.dataset.role)); toast('Rôle mis à jour.'); } catch (e) { toast(messageErreur(e), true); router(); } });
   $$('[data-actif]').forEach(b => b.onclick = async () => { const p = profils.find(x => x.id === b.dataset.actif); try { await q(sb.from('profils').update({ actif: !p.actif }).eq('id', p.id)); toast(p.actif ? 'Accès désactivé.' : 'Accès activé.'); router(); } catch (e) { toast(messageErreur(e), true); } });
+  $$('[data-suppr]').forEach(b => b.onclick = async () => {
+    const p = profils.find(x => x.id === b.dataset.suppr);
+    if (!confirm(`Supprimer définitivement le compte de ${p.nom || p.email} (${p.email}) ?\n\nCette personne ne pourra plus se connecter. Les lots et l'historique qu'elle a créés sont conservés. Cette action est irréversible.`)) return;
+    try { const { error } = await sb.rpc('supprimer_utilisateur', { p_id: p.id }); if (error) throw error; toast('Utilisateur supprimé définitivement.'); router(); }
+    catch (e) { toast(messageErreur(e), true); }
+  });
 }
 
 /* =====================================================================

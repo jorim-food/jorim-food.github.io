@@ -30,7 +30,7 @@ Scripts dans `supabase/` (rejouables) :
 
 - `004_infos_produit_dans_lot.sql` — vente uniquement par lot : nom, contenance, ingrédients, allergènes, conservation et photo sont saisis dans chaque lot (plus d'onglet Produits).
 
-Ordre d'exécution : 001 → 002 → 003 → 004.
+Ordre d'exécution : 001 → 002 → 003 → 004 → 005.
 
 ## Étiquettes
 Modèle fourni par JORIM : `admin/img/etiquette-fond.jpg` (190 × 75 mm, 3 par page A4). Seules la zone « Traçabilité par lot » (n° de lot, n° de bouteille, dates) et le QR code du lot sont remplis automatiquement.
